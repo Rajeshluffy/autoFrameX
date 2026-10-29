@@ -6,6 +6,29 @@ differently); read those before you upgrade. See [RELEASING.md](RELEASING.md) fo
 
 ## Unreleased
 
+### Upgrade notes for projects built on autoFrameX
+
+Checked against the projects in this workspace: Leaftaps (smoke suite and edit/delete run green in headless Chrome against the
+public demo site), serivcenow (its offline WireMock suite, 8 of 8). GPN, AlfaDOCK and Alfa3DViewer compile and test-compile
+against this version but were not run, because they need their own applications and credentials. What a project may need to change:
+
+- **A suite file's `headless` parameter now counts.** It used to be ignored, so `-Dheadless` or the `HEADLESS` variable decided.
+  A suite with `<parameter name="headless" value="false"/>` run in CI with `HEADLESS=true` now tries to open a visible Chrome in a
+  container. Remove the parameter from suites that CI runs (Leaftaps' `regression.xml` had one) and set it with `-Dheadless` or
+  `HEADLESS`. Priority: suite parameter, then `HEADLESS`, then `-Dheadless`, then the project's properties file.
+- **Database failures throw.** `DBManager.executeQuery` and `executeUpdate` raise a `FrameworkException` (the `SQLException` is the
+  cause) instead of returning `null` after logging, so code that catches `SQLException` and checks for `null` must catch the
+  `FrameworkException`, or let the test fail.
+- **Configuration is stricter.** A blank value or an unfilled `${...}` counts as unset, a boolean must be `true` or `false`, an
+  unknown environment, a missing production URL and a missing or empty data file throw. Each message names the key or file.
+- **Performance tests fail on a breached SLA** (`-Dperformance.sla.enforce=false` to only log), and `PerformanceTestBase` starts no
+  browser: a test that measures a page calls `openBrowser(url)` first.
+- **Cucumber:** the runner's glue must include `com.framework.cucumber.api.base` (that is where `CucumberHooks` is); step classes
+  keep extending `CucumberProjectBase`; tag an API-only scenario `@api` to give it no browser.
+- **`RequestSpecBuilder.setOauthBasePath` is a deprecated no-op.** The token path is the second argument of `setOAuth`.
+- **Library versions moved:** Selenium 4.51, Cucumber 8 (which needs Jackson 3; `autoframex-cucumber` now declares it), REST Assured 6,
+  Apache POI 6. A project that pins its own versions of these must match.
+
 ### Honest assertions: things that used to pass without checking
 
 - **Behaviour change: an SLA is enforced.** `PerformanceTestBase.measureApi`, `ValidationUtils.assertResponseTime`,
