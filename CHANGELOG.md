@@ -41,6 +41,16 @@ against this version but were not run, because they need their own applications 
   variable, `-D`, default). Booleans are strict: `true` or `false` (any case) only; anything else throws instead
   of silently meaning `false`. An unknown environment, an empty production URL, and a missing or empty data file
   (`DataLibrary`, the account file) throw with a message naming the key or file.
+- **`BASE_URL` no longer beats a suite's `baseUrl` parameter.** `ProjectDirector` read the variable as the environment tier of both
+  `url` and `baseUrl`, so a CI agent with `BASE_URL` set sent a suite that named its own `baseUrl` somewhere else. The order is now
+  every TestNG parameter (`url`, then `baseUrl`), then `BASE_URL`, then `-Durl` / `-DbaseUrl`, then the environment's URL: the
+  same order `DriverPoolManager` already used to open the browser. **Behaviour change** for a run that has both a `baseUrl`
+  parameter and `BASE_URL`: the parameter now wins.
+- **CSV and TSV cells can be quoted.** `DataLibrary.readCsvData` / `readTsvData` / `readDelimitedData` split every line on every
+  delimiter, so `"Smith, John",Paris` came out as three cells with the quotes kept, and the columns after it were shifted. A cell
+  that starts with `"` now runs to the closing quote and may hold the delimiter, a line break and `""` for a quote. Unquoted
+  files read as before (cells are not trimmed, blank lines are skipped). **Behaviour change:** a quote that is never closed
+  throws, naming the file and line, instead of loading a shifted row.
 - **Masking covers more.** `EncryptionUtils.maskSensitiveValues` now masks single-quoted values (`password='x'`, SQL
   `WHERE password = 'x'`), the password in `https://user:pw@host`, and the names `passphrase`, `credential(s)`, `cookie`,
   `jsessionid` and `sessionid`. A value that contains a comma, `&` or a space and is not in quotes is still cut at it. **Behaviour

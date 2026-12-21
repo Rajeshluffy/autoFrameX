@@ -1,13 +1,12 @@
 package com.framework.utils;
 
 import org.apache.poi.ss.usermodel.FormulaEvaluator;
-import java.util.regex.Pattern;
 import com.framework.exception.FrameworkException;
 import java.nio.charset.StandardCharsets;
-import java.io.BufferedReader;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileReader;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -215,18 +214,17 @@ public class DataLibrary {
         String path = baseDataDir() + "/" + fileName;
         logger.info("Loading delimited data from: " + path + " (delimiter: [" + delimiter + "])");
 
-        // The delimiter is a literal separator ("|" and "." must not be read as regex), and a failure
-        // throws: returning an empty array let a typo in the file name run zero tests and stay green.
-        Pattern separator = Pattern.compile(Pattern.quote(delimiter));
+        // The delimiter is a literal separator ("|" and "." must not be read as regex), a quoted cell may hold the
+        // delimiter ("Smith, John"), and a failure throws: returning an empty array let a typo in the file name run
+        // zero tests and stay green.
         List<Object[]> rows = new ArrayList<>();
-        try (BufferedReader reader = new BufferedReader(new FileReader(path, StandardCharsets.UTF_8))) {
-            String line;
-            boolean firstLine = true;
-            while ((line = reader.readLine()) != null) {
-                if (firstLine) { firstLine = false; continue; } // skip header
-                if (line.trim().isEmpty()) continue;
-                rows.add(separator.split(line, -1));
-            }
+        try {
+            // new String(...) rather than Files.readString: a byte that is not UTF-8 becomes U+FFFD, as it did when this
+            // read through a FileReader, instead of failing the whole file.
+            String text = new String(Files.readAllBytes(Path.of(path)), StandardCharsets.UTF_8);
+            List<String[]> records = DelimitedText.parse(text, delimiter, new File(path).getAbsolutePath());
+            // skip the header
+            rows.addAll(records.subList(Math.min(1, records.size()), records.size()));
         } catch (IOException e) {
             throw new FrameworkException("Cannot read data file '" + new File(path).getAbsolutePath() + "': "
                     + e.getMessage() + " (set -DdataDir to change the data folder)", e);

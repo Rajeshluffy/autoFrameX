@@ -3,6 +3,7 @@ package com.framework.config.data;
 import java.util.Locale;
 import com.framework.exception.FrameworkException;
 import java.util.concurrent.ConcurrentMap;
+import java.util.function.Function;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -48,6 +49,9 @@ import org.slf4j.LoggerFactory;
 public class ProjectDirector {
 
     private static final Logger logger = LoggerFactory.getLogger(ProjectDirector.class);
+
+    /** The parameter / system-property names that carry an explicit URL, in priority order. */
+    private static final String[] URL_KEYS = { "url", "baseUrl" };
 
     /**
      * Fallback when no {@code configClass} parameter is present in the TestNG XML.
@@ -233,13 +237,28 @@ public class ProjectDirector {
      */
     private static String resolveUrl(ConcurrentMap<String, String> testngParams,
             ProjectAppConfiguration cfg) {
+        return resolveUrl(testngParams, cfg, System::getenv);
+    }
 
-        // Explicit URL overrides (highest priority)
-        String explicit = resolve("url", testngParams, "BASE_URL", null);
-        if (explicit != null && !explicit.isEmpty()) return explicit;
-
-        String baseUrl = resolve("baseUrl", testngParams, "BASE_URL", null);
-        if (baseUrl != null && !baseUrl.isEmpty()) return baseUrl;
+    /**
+     * The same, with the environment variables passed in so the order can be tested.
+     *
+     * <p>Every TestNG parameter comes before the environment variable, and the variable before the system properties.
+     * {@code BASE_URL} used to be read as the environment tier of {@code url} <em>and</em> of {@code baseUrl}, which put
+     * it above a suite's {@code baseUrl} parameter. This is also the order {@code DriverPoolManager.determineUrl} uses.
+     */
+    static String resolveUrl(ConcurrentMap<String, String> testngParams, ProjectAppConfiguration cfg,
+            Function<String, String> getenv) {
+        for (String key : URL_KEYS) {
+            String value = testngParams == null ? null : testngParams.get(key);
+            if (ConfigResolver.isSet(value)) return value.trim();
+        }
+        String fromEnvironment = getenv.apply("BASE_URL");
+        if (ConfigResolver.isSet(fromEnvironment)) return fromEnvironment.trim();
+        for (String key : URL_KEYS) {
+            String value = System.getProperty(key);
+            if (ConfigResolver.isSet(value)) return value.trim();
+        }
 
         // Environment-based routing
         return routeUrl(resolveEnvironmentName(testngParams), cfg);
