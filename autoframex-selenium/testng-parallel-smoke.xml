@@ -31,6 +31,7 @@
     <test name="Parallel Smoke Tests">
         <classes>
             <class name="com.framework.testng.ParallelExecutionSmokeTest"/>
+            <class name="com.framework.testng.FailureContextBrowserTest"/>
         </classes>
     </test>
 

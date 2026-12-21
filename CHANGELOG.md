@@ -54,6 +54,11 @@ against this version but were not run, because they need their own applications 
 
 ### Selenium
 
+- **A failed report step now says which page the browser was on.** Under every failed step the report adds one line:
+  `Page at the failure: <URL> | title: <title>` (a credential in the URL is masked, a long one is cut). A failure like "the Leads
+  link is missing" can then be read as "the browser was back on the login page" without opening the screenshot. An open alert is
+  reported but not touched (reading the URL would dismiss it), a dead browser is reported as not readable, and the failure's own
+  message is unchanged, because the retry engine compares it between attempts. New hook `Reporter.failureContext()`.
 - **Behaviour change: window switching waits.** `switchToWindow(index)` waits (short wait time) for the window
   to open instead of failing at once with "index out of bounds". `switchToWindowByTitle` / `ByUrl` try each
   window, return whether one matched, and when none does put the browser back on the window it started on.

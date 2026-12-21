@@ -427,6 +427,10 @@ public abstract class Reporter implements StepReporter {
                     break;
                 case "FAIL":
                     currentTest.fail(desc, img);
+                    String context = failureContextOrNull();
+                    if (context != null) {
+                        currentTest.info(context);
+                    }
                     throw new com.framework.exception.TestStepFailedException("Test failed: " + desc);
                 case "WARNING":
                     currentTest.warning(desc, img);
@@ -439,6 +443,25 @@ public abstract class Reporter implements StepReporter {
                     currentTest.info(desc);
                     break;
             }
+        }
+    }
+
+    /**
+     * Extra words to write under a failed step, or {@code null} for none. The Selenium layer overrides it to say which page
+     * the browser was on (URL and title), so a failure such as "the Leads link is missing" can be read, at once, as "the
+     * browser was back on the login page", without opening the screenshot. It is a separate line, never part of the
+     * failure's message, which the retry engine compares between attempts.
+     */
+    protected String failureContext() {
+        return null;
+    }
+
+    private String failureContextOrNull() {
+        try {
+            return failureContext();
+        } catch (RuntimeException e) {
+            logger.debug("Could not describe the failure context: {}", e.toString());
+            return null;   // never let a helper hide the failure it is describing
         }
     }
 

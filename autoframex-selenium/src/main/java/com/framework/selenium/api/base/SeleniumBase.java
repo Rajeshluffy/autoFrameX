@@ -635,6 +635,19 @@ public class SeleniumBase extends Reporter implements Browser, Element {
 	// SCREENSHOTS
 	// ========================================================================
 
+	/**
+	 * The page the browser was on, written under a failed report step (see {@code Reporter#failureContext}): its URL and title,
+	 * or nothing when no browser is bound to this thread.
+	 */
+	@Override
+	protected String failureContext() {
+		try {
+			return FailurePageContext.describe(getDriverManager().getDriver());
+		} catch (RuntimeException e) {
+			return null;   // no driver on this thread: an API test, or a step after the browser went back to the pool
+		}
+	}
+
 	@Override
 	public long takeSnap() {
 		return screenshotActions.takeSnap();
