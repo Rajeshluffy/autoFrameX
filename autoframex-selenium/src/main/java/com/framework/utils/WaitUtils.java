@@ -121,6 +121,16 @@ public final class WaitUtils {
 	 */
 	public static <T> T waitFor(RemoteWebDriver driver, StepReporter reporter,
 			ExpectedCondition<T> condition, int timeoutInSeconds, String errorMessage) {
+		return waitFor(driver, reporter, condition, timeoutInSeconds, () -> errorMessage);
+	}
+
+	/**
+	 * As {@link #waitFor(RemoteWebDriver, StepReporter, ExpectedCondition, int, String)}, with the message built only
+	 * if the wait times out or fails. Describing an element for the message reads the page, which is wasted on every
+	 * wait that succeeds and, for an element that is not there yet, blocks for the implicit wait before the wait starts.
+	 */
+	public static <T> T waitFor(RemoteWebDriver driver, StepReporter reporter,
+			ExpectedCondition<T> condition, int timeoutInSeconds, java.util.function.Supplier<String> errorMessage) {
 		try {
 			// Polled with the implicit wait off: under it, every poll for an element that is not there blocks for
 			// the whole implicit time, so a 5 s wait could take 10 s or more (see ImplicitWait).
@@ -130,12 +140,12 @@ public final class WaitUtils {
 					.until(condition));
 		} catch (TimeoutException e) {
 			if (reporter != null) {
-				reporter.reportStep(errorMessage + " after " + timeoutInSeconds + " seconds", "warning", false);
+				reporter.reportStep(errorMessage.get() + " after " + timeoutInSeconds + " seconds", "warning", false);
 			}
 			return null;
 		} catch (Exception e) {
 			if (reporter != null) {
-				reporter.reportStep("Wait failed: " + errorMessage + " - " + e.getMessage(), "fail", false);
+				reporter.reportStep("Wait failed: " + errorMessage.get() + " - " + e.getMessage(), "fail", false);
 			}
 			return null;
 		}

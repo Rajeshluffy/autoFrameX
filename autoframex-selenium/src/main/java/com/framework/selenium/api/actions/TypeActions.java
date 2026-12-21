@@ -6,6 +6,7 @@ import org.openqa.selenium.ElementNotInteractableException;
 import org.openqa.selenium.Keys;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.WebDriverException;
+import org.openqa.selenium.remote.RemoteWebDriver;
 
 import com.framework.utils.PerfClock;
 import com.framework.utils.WaitUtils;
@@ -15,10 +16,22 @@ public class TypeActions {
 
 	private final StepReporter reporter;
 	private final ElementWaiter waitActions;
+	private final java.util.function.Supplier<RemoteWebDriver> driverSupplier;
 
 	public TypeActions(StepReporter reporter, ElementWaiter waitActions) {
+		this(() -> null, reporter, waitActions);
+	}
+
+	/** The driver is used only to describe an element in a failure message without waiting for the implicit wait. */
+	public TypeActions(java.util.function.Supplier<RemoteWebDriver> driverSupplier, StepReporter reporter,
+			ElementWaiter waitActions) {
+		this.driverSupplier = driverSupplier;
 		this.reporter = reporter;
 		this.waitActions = waitActions;
+	}
+
+	private String describe(WebElement ele) {
+		return ElementSupport.describe(driverSupplier.get(), ele);
 	}
 
 	public void clearAndType(WebElement ele, String data) {
@@ -48,7 +61,7 @@ public class TypeActions {
 			// The step already failed (e.g. "Element not visible for typing"): do not retype into it.
 			throw e;
 		} catch (ElementNotInteractableException e) {
-			reporter.reportStep("Element not interactable: " + ElementSupport.describe(ele), "fail", true);
+			reporter.reportStep("Element not interactable: " + describe(ele), "fail", true);
 		} catch (Exception e) {
 			ElementSupport.pause(reporter, WaitUtils.getPollingIntervalMs());
 			try {
@@ -77,7 +90,7 @@ public class TypeActions {
 		try {
 			long waitStartNanos = PerfClock.start();
 			WebElement visibleElement = ElementSupport.orFail(reporter, waitActions.waitForVisibility(ele),
-					"Element not visible for typing: " + ElementSupport.describe(ele), true);
+					() -> "Element not visible for typing: " + describe(ele), true);
 			long waitMs = PerfClock.elapsedMs(waitStartNanos);
 
 			String shown = ElementSupport.reportable(visibleElement, data);   // read before typing: Enter or Tab may leave the page
@@ -105,7 +118,7 @@ public class TypeActions {
 	public void clear(WebElement ele) {
 		try {
 			ElementSupport.orFail(reporter, waitActions.waitForVisibility(ele),
-					"Element not visible for clear: " + ElementSupport.describe(ele), true).clear();
+					() -> "Element not visible for clear: " + describe(ele), true).clear();
 		} catch (TestStepFailedException e) {
 			throw e;
 		} catch (ElementNotInteractableException e) {
@@ -118,7 +131,7 @@ public class TypeActions {
 	public void type(WebElement ele, String data) {
 		try {
 			ElementSupport.orFail(reporter, waitActions.waitForVisibility(ele),
-					"Element not visible for typing: " + ElementSupport.describe(ele), true).sendKeys(data);
+					() -> "Element not visible for typing: " + describe(ele), true).sendKeys(data);
 		} catch (TestStepFailedException e) {
 			throw e;
 		} catch (ElementNotInteractableException e) {

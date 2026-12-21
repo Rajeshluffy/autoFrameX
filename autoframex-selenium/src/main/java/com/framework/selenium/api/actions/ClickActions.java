@@ -53,7 +53,7 @@ public class ClickActions implements ElementClicker {
 			WebElement clickableElement = waitActions.waitForClickable(ele);
 			long waitMs = PerfClock.elapsedMs(waitStartNanos);
 			if (clickableElement == null) {
-				reporter.reportStep("Element not clickable: " + ElementSupport.describe(ele), "fail", true);
+				reporter.reportStep("Element not clickable: " + ElementSupport.describe(driver(), ele), "fail", true);
 				return;
 			}
 
@@ -78,7 +78,7 @@ public class ClickActions implements ElementClicker {
 				WebElement retryElement = waitActions.waitForClickable(ele);
 				if (retryElement == null) {
 					// Without this the attempt "succeeded" with nothing clicked.
-					throw new IllegalStateException("Element not clickable on retry: " + ElementSupport.describe(ele));
+					throw new IllegalStateException("Element not clickable on retry: " + ElementSupport.describe(driver(), ele));
 				}
 				retryElement.click();
 			}, WaitUtils.getMaxRetryAttempts(), WaitUtils.getPollingIntervalMs());
@@ -106,7 +106,7 @@ public class ClickActions implements ElementClicker {
 					WaitUtils.getPollingIntervalMs());
 
 			if (success) {
-				reporter.reportStep("Clicked using JavaScript: " + ElementSupport.describe(ele), "info", false);
+				reporter.reportStep("Clicked using JavaScript: " + ElementSupport.describe(driver(), ele), "info", false);
 			} else {
 				reporter.reportStep("JavaScript click failed", "fail", true);
 			}
@@ -127,7 +127,7 @@ public class ClickActions implements ElementClicker {
 	public void clickWithNoSnap(WebElement ele) {
 		try {
 			WebElement clickable = ElementSupport.orFail(reporter, waitActions.waitForClickable(ele),
-					"Element not clickable: " + ElementSupport.describe(ele), false);
+					() -> "Element not clickable: " + ElementSupport.describe(driver(), ele), false);
 			clickable.click();
 		} catch (TestStepFailedException e) {
 			throw e;
@@ -139,7 +139,7 @@ public class ClickActions implements ElementClicker {
 	public void contextClick(WebElement ele) {
 		try {
 			WebElement clickable = ElementSupport.orFail(reporter, waitActions.waitForClickable(ele),
-					"Element not clickable for right click: " + ElementSupport.describe(ele), true);
+					() -> "Element not clickable for right click: " + ElementSupport.describe(driver(), ele), true);
 			new Actions(driver()).contextClick(clickable).perform();
 			reporter.reportStep("Right click performed", "info", false);
 		} catch (TestStepFailedException e) {
@@ -152,7 +152,7 @@ public class ClickActions implements ElementClicker {
 	public void doubleClick(WebElement ele) {
 		try {
 			WebElement clickable = ElementSupport.orFail(reporter, waitActions.waitForClickable(ele),
-					"Element not clickable for double click: " + ElementSupport.describe(ele), true);
+					() -> "Element not clickable for double click: " + ElementSupport.describe(driver(), ele), true);
 			new Actions(driver()).doubleClick(clickable).perform();
 			reporter.reportStep("Double click performed", "info", false);
 		} catch (TestStepFailedException e) {
@@ -165,7 +165,7 @@ public class ClickActions implements ElementClicker {
 	public void hoverAndClick(WebElement ele) {
 		try {
 			WebElement clickable = ElementSupport.orFail(reporter, waitActions.waitForClickable(ele),
-					"Element not clickable for hover and click: " + ElementSupport.describe(ele), true);
+					() -> "Element not clickable for hover and click: " + ElementSupport.describe(driver(), ele), true);
 			new Actions(driver()).moveToElement(clickable).pause(Duration.ofMillis(500)).click().perform();
 			reporter.reportStep("Hover and click completed", "info", false);
 		} catch (TestStepFailedException e) {
@@ -178,7 +178,7 @@ public class ClickActions implements ElementClicker {
 	public void moveToElement(WebElement ele) {
 		try {
 			WebElement visible = ElementSupport.orFail(reporter, waitActions.waitForVisibility(ele),
-					"Element not visible for hover: " + ElementSupport.describe(ele), true);
+					() -> "Element not visible for hover: " + ElementSupport.describe(driver(), ele), true);
 			new Actions(driver()).moveToElement(visible).perform();
 		} catch (TestStepFailedException e) {
 			throw e;
@@ -190,9 +190,9 @@ public class ClickActions implements ElementClicker {
 	public void dragAndDrop(WebElement eleSource, WebElement eleTarget) {
 		try {
 			WebElement source = ElementSupport.orFail(reporter, waitActions.waitForVisibility(eleSource),
-					"Drag source not visible: " + ElementSupport.describe(eleSource), true);
+					() -> "Drag source not visible: " + ElementSupport.describe(driver(), eleSource), true);
 			WebElement target = ElementSupport.orFail(reporter, waitActions.waitForVisibility(eleTarget),
-					"Drop target not visible: " + ElementSupport.describe(eleTarget), true);
+					() -> "Drop target not visible: " + ElementSupport.describe(driver(), eleTarget), true);
 			new Actions(driver()).dragAndDrop(source, target).perform();
 			reporter.reportStep("Drag and drop completed", "info", false);
 		} catch (TestStepFailedException e) {

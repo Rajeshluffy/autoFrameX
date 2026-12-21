@@ -1,6 +1,11 @@
 package com.framework.selenium.api.actions;
 
+import java.util.function.Supplier;
+
+import org.openqa.selenium.remote.RemoteWebDriver;
+
 import com.framework.exception.TestStepFailedException;
+import com.framework.utils.ImplicitWait;
 import com.framework.utils.StepReporter;
 import org.openqa.selenium.By;
 import org.openqa.selenium.WebElement;
@@ -46,7 +51,24 @@ final class ElementSupport {
 		}
 	}
 
-	/** Best-effort human-readable description of an element for log messages. */
+	/**
+	 * Describes an element for a log message with the driver's implicit wait switched off.
+	 *
+	 * <p>A {@code @FindBy} element is a proxy that looks the element up again on every call, and a lookup for an
+	 * element that is not on the page blocks for the whole implicit wait (10 s by default) before it fails. Describing
+	 * the element that a step just failed to find used to cost that on every call (tag name, attributes, then the
+	 * fallback). Build the message only when a step fails ({@link #orFail(StepReporter, Object, Supplier, boolean)}),
+	 * not for every call, and describe through this method.
+	 */
+	static String describe(RemoteWebDriver driver, WebElement ele) {
+		return ImplicitWait.without(driver, () -> describe(ele));
+	}
+
+	/**
+	 * Best-effort human-readable description of an element for log messages. Only for an element known to be on the
+	 * page, or when the implicit wait is already off: for one that is not found, each call below waits for the
+	 * implicit wait (see {@link #describe(RemoteWebDriver, WebElement)}).
+	 */
 	static String describe(WebElement ele) {
 		try {
 			String tag = ele.getTagName();
@@ -61,7 +83,13 @@ final class ElementSupport {
 				return tag;
 			}
 		} catch (Exception e) {
-			return "unknown element";
+			// A lazy (@FindBy) element that is not there: its toString names the locator, which is the useful part.
+			try {
+				String text = String.valueOf(ele);
+				return text == null || text.isBlank() ? "unknown element" : text;
+			} catch (Exception ignored) {
+				return "unknown element";
+			}
 		}
 	}
 
@@ -114,10 +142,16 @@ final class ElementSupport {
 	 * here; carrying on reports success for something that never happened.
 	 */
 	static <T> T orFail(StepReporter reporter, T found, String message, boolean snap) {
+		return orFail(reporter, found, () -> message, snap);
+	}
+
+	/** As {@link #orFail(StepReporter, Object, String, boolean)}, building the message only if the step fails. */
+	static <T> T orFail(StepReporter reporter, T found, Supplier<String> message, boolean snap) {
 		if (found == null) {
-			reporter.reportStep(message, "fail", snap);
+			String text = message.get();
+			reporter.reportStep(text, "fail", snap);
 			// reportStep("fail") throws; this covers a StepReporter that only records.
-			throw new TestStepFailedException("Test failed: " + message);
+			throw new TestStepFailedException("Test failed: " + text);
 		}
 		return found;
 	}

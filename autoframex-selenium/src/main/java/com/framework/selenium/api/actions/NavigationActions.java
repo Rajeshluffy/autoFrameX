@@ -29,7 +29,7 @@ public class NavigationActions {
 			driver().navigate().refresh();
 			waitActions.getWait(10).until(webDriver -> driver().executeScript(script).equals("complete"));
 		} catch (Exception e) {
-			reporter.reportStep("JavaScript click failed: " + e.getMessage(), "fail", true);
+			reporter.reportStep("Page refresh failed: " + e.getMessage(), "fail", true);
 		}
 	}
 

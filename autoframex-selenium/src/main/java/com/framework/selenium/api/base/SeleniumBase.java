@@ -54,7 +54,7 @@ public class SeleniumBase extends Reporter implements Browser, Element {
 	private final WaitActions waitActions = new WaitActions(this::getDriver, this);
 	private final LocatorActions locatorActions = new LocatorActions(this::getDriver, this);
 	private final ClickActions clickActions = new ClickActions(this::getDriver, this, waitActions, locatorActions);
-	private final TypeActions typeActions = new TypeActions(this, waitActions);
+	private final TypeActions typeActions = new TypeActions(this::getDriver, this, waitActions);
 	private final AlertActions alertActions = new AlertActions(this::getDriver, this, waitActions);
 	private final ScreenshotActions screenshotActions = new ScreenshotActions(this::getDriver, this);
 	private final WindowFrameActions windowFrameActions =

@@ -62,36 +62,56 @@ public class FileUploadActions {
 	}
 
 	public void fileUpload(WebElement ele, String filePath) {
-		// Prefer sendKeys directly on the element — works for a real
-		// <input type="file">, needs no OS dialog/clipboard, and is safe under
-		// parallel execution and against a remote Selenium Grid node (Robot
-		// below only controls the local machine, not a remote browser host).
-		// Only elements that aren't a genuine file input (custom-styled upload
-		// widgets that pop a native OS dialog via JS) fall through to Robot.
-		try {
-			ele.sendKeys(filePath);
-			reporter.reportStep("File uploaded via sendKeys: " + filePath, "pass", false);
-			return;
-		} catch (Exception e) {
-			reporter.reportStep("sendKeys upload not supported on this element, falling back to OS dialog: "
-					+ e.getMessage(), "info", false);
-		}
-
-		fallbackToOsDialog(ele, () -> clickActions.hoverAndClick(ele), filePath);
+		upload(ele, filePath, () -> clickActions.hoverAndClick(ele));
 	}
 
 	public void fileUploadWithJs(WebElement ele, String filePath) {
-		// See fileUpload() above — same sendKeys-first, OS-dialog-fallback design.
+		upload(ele, filePath, () -> clickActions.clickWithJs(ele));
+	}
+
+	/**
+	 * Prefer sendKeys directly on the element — works for a real {@code <input type="file">}, needs no OS
+	 * dialog/clipboard, and is safe under parallel execution and against a remote Selenium Grid node (Robot only
+	 * controls the local machine, not a remote browser host). Only elements that aren't a genuine file input
+	 * (custom-styled upload widgets that pop a native OS dialog via JS) fall through to Robot.
+	 *
+	 * <p>The file has to exist on this machine, for a remote browser too (the Grid client sends it over). That is
+	 * checked first: a path that is not there used to be refused by the browser, and the refusal sent the upload to
+	 * the OS-dialog fallback, which pastes the path into whatever window has focus.
+	 */
+	private void upload(WebElement ele, String filePath, Runnable triggerDialog) {
+		String path = existingFile(filePath);
+		if (path == null) {
+			return;
+		}
 		try {
-			ele.sendKeys(filePath);
-			reporter.reportStep("File uploaded via sendKeys: " + filePath, "pass", false);
+			ele.sendKeys(path);
+			reporter.reportStep("File uploaded via sendKeys: " + path, "pass", false);
 			return;
 		} catch (Exception e) {
 			reporter.reportStep("sendKeys upload not supported on this element, falling back to OS dialog: "
 					+ e.getMessage(), "info", false);
 		}
 
-		fallbackToOsDialog(ele, () -> clickActions.clickWithJs(ele), filePath);
+		fallbackToOsDialog(ele, triggerDialog, path);
+	}
+
+	/**
+	 * The absolute path of the file, or {@code null} after failing the step because it is blank, missing or not a
+	 * file. Absolute because the browser (and the OS dialog) do not share this process's working folder.
+	 */
+	private String existingFile(String filePath) {
+		if (filePath == null || filePath.isBlank()) {
+			reporter.reportStep("File upload failed: no file path was given", "fail", true);
+			return null;
+		}
+		java.io.File file = new java.io.File(filePath).getAbsoluteFile();
+		if (!file.isFile()) {
+			reporter.reportStep("File upload failed: file not found on this machine (or it is a folder): "
+					+ file.getPath() + ". Nothing was sent to the browser.", "fail", true);
+			return null;
+		}
+		return file.getPath();
 	}
 
 	/**

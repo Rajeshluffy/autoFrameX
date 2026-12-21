@@ -70,20 +70,22 @@ public class FileUploadRemoteSessionTest {
 	}
 
 	@Test
-	public void aRefusedUploadOnARemoteSessionFailsInsteadOfDrivingTheLocalKeyboard() {
+	public void aRefusedUploadOnARemoteSessionFailsInsteadOfDrivingTheLocalKeyboard() throws java.io.IOException {
 		RecordingReporter reporter = new RecordingReporter();
 		AtomicInteger clicks = new AtomicInteger();
 		AtomicInteger sendKeys = new AtomicInteger();
 		FileUploadActions upload = new FileUploadActions(reporter, clicker(clicks), e -> true);
 		WebElement input = refusingElement(null, sendKeys);
+		java.io.File report = java.io.File.createTempFile("report", ".pdf");   // the file has to exist: see FileUploadPathTest
+		report.deleteOnExit();
 
-		upload.fileUpload(input, "C:\\data\\report.pdf");
-		upload.fileUploadWithJs(input, "C:\\data\\report.pdf");
+		upload.fileUpload(input, report.getPath());
+		upload.fileUploadWithJs(input, report.getPath());
 
 		Assert.assertEquals(sendKeys.get(), 2, "sendKeys is still tried first");
 		Assert.assertEquals(clicks.get(), 0, "no dialog was opened on the node");
 		long failures = reporter.steps.stream().filter(s -> s.startsWith("FAIL") && s.contains("remote (Grid) browser")
-				&& s.contains("report.pdf")).count();
+				&& s.contains(report.getName())).count();
 		Assert.assertEquals(failures, 2, reporter.steps.toString());
 	}
 

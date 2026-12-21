@@ -74,7 +74,7 @@ public class WaitActions implements ElementWaiter {
 		try {
 			return WaitUtils.waitFor(driver(), reporter, ExpectedConditions.elementToBeClickable(ele),
 					WaitUtils.getDefaultWaitTime(),
-					"Element not clickable: " + ElementSupport.describe(ele));
+					() -> "Element not clickable: " + ElementSupport.describe(driver(), ele));
 		} catch (Exception e) {
 			reporter.reportStep("Failed to wait for clickable element", "fail", true);
 			return null;
@@ -85,7 +85,7 @@ public class WaitActions implements ElementWaiter {
 		try {
 			return WaitUtils.waitFor(driver(), reporter, ExpectedConditions.visibilityOf(element),
 					WaitUtils.getDefaultWaitTime(),
-					"Element not visible: " + ElementSupport.describe(element));
+					() -> "Element not visible: " + ElementSupport.describe(driver(), element));
 		} catch (Exception e) {
 			reporter.reportStep("Failed to wait for element visibility", "fail", true);
 			return null;
@@ -96,7 +96,7 @@ public class WaitActions implements ElementWaiter {
 		try {
 			WaitUtils.waitFor(driver(), reporter, ExpectedConditions.visibilityOf(element),
 					WaitUtils.getDefaultWaitTime(),
-					"Element did not appear: " + ElementSupport.describe(element));
+					() -> "Element did not appear: " + ElementSupport.describe(driver(), element));
 		} catch (Exception e) {
 			reporter.reportStep("Element did not appear within timeout", "warning", false);
 		}
@@ -105,7 +105,7 @@ public class WaitActions implements ElementWaiter {
 	public void waitForDisapperance(WebElement element) {
 		WaitUtils.waitFor(driver(), reporter, ExpectedConditions.invisibilityOf(element),
 				WaitUtils.getShortWaitTime(),
-				"Element did not disappear: " + ElementSupport.describe(element));
+				() -> "Element did not disappear: " + ElementSupport.describe(driver(), element));
 	}
 
 	public void waitForPageToLoad() {
@@ -113,7 +113,7 @@ public class WaitActions implements ElementWaiter {
 		try {
 			getWait(10).until(webDriver -> driver().executeScript(script).equals("complete"));
 		} catch (Exception e) {
-			reporter.reportStep("JavaScript click failed: " + e.getMessage(), "fail", true);
+			reporter.reportStep("Waiting for the page to load failed: " + e.getMessage(), "fail", true);
 		}
 	}
 

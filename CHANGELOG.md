@@ -41,6 +41,19 @@ against this version but were not run, because they need their own applications 
   variable, `-D`, default). Booleans are strict: `true` or `false` (any case) only; anything else throws instead
   of silently meaning `false`. An unknown environment, an empty production URL, and a missing or empty data file
   (`DataLibrary`, the account file) throw with a message naming the key or file.
+- **A file that is not there is never uploaded, and never pasted into a dialog.** `fileUpload` / `fileUploadWithJs` passed the path
+  straight to `sendKeys`; a missing file made the browser refuse it, and the refusal sent the upload to the OS-dialog fallback,
+  which clicks the control, pastes the path with a Robot and presses Enter in whatever window has focus (a typo in a path could
+  type into another application). The path is now checked first: blank, missing, or a folder fails the step naming the path and
+  nothing is sent or clicked. A relative path is sent as an absolute one (the browser and the dialog do not share the working
+  folder). The OS-dialog fallback itself is unchanged, for a real file the input refuses.
+- **No hidden waits from describing an element in a message.** `WaitActions`, `ClickActions` and `TypeActions` built "Element not
+  clickable: div[id='x']" before every wait, click and type, success or not: three round trips each, and for a `@FindBy`
+  element that is not on the page yet (the case a wait is for) each looked the element up again and blocked for the whole
+  implicit wait, so `waitForVisibility` could spend 10 s before it began and a failing click another 10 s after it timed out.
+  The message is now built only when the step fails, with the implicit wait switched off (`ElementSupport.describe(driver,
+  element)`; a lazy element is named by its locator). New `WaitUtils.waitFor(..., Supplier<String>)`. The page-load and refresh
+  failure messages no longer say "JavaScript click failed".
 - **Test events carry the environment the run used.** `CorrelationContext` read it once, at class load, from the `ENVIRONMENT` variable
   alone, so a run started with `-Denv=qa` or a suite `environment` / `env` parameter still published `environment: "local"` and a
   dashboard grouped every run together. Each test now starts with the run's environment (`ConfigManager.getEnvironment()`, the
