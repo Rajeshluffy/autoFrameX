@@ -25,6 +25,11 @@ import com.framework.utils.WaitUtils;
  */
 public class WaitActions implements ElementWaiter {
 
+	/** Page-side test: no XHR or fetch counted by the network tracker is in flight, and no jQuery AJAX call is active. */
+	private static final String NO_PENDING_CALLS =
+			"(typeof window.__pendingRequests === 'undefined' || window.__pendingRequests === 0)"
+			+ " && (typeof jQuery === 'undefined' || jQuery.active === 0)";
+
 	private final Supplier<RemoteWebDriver> driverSupplier;
 	private final StepReporter reporter;
 
@@ -165,12 +170,7 @@ public class WaitActions implements ElementWaiter {
 	public void waitForPageAndApiReady(int timeoutSeconds) {
 		injectNetworkTracker();
 
-		String checkScript =
-			"var domReady   = (document.readyState === 'complete');" +
-			"var noXhrFetch = (typeof window.__pendingRequests === 'undefined'" +
-			"                  || window.__pendingRequests === 0);" +
-			"var noJQuery   = (typeof jQuery === 'undefined' || jQuery.active === 0);" +
-			"return domReady && noXhrFetch && noJQuery;";
+		String checkScript = "return document.readyState === 'complete' && " + NO_PENDING_CALLS + ";";
 
 		try {
 			Boolean ready = fluentWaitFor(driver -> {
@@ -196,18 +196,26 @@ public class WaitActions implements ElementWaiter {
 		}
 	}
 
+	/**
+	 * Waits (up to 30 seconds) until no XHR, fetch or jQuery AJAX call is in flight. It used to return as soon as the
+	 * page had loaded one resource of any kind, which is true of nearly every page, so it never waited for an API call.
+	 *
+	 * <p>Calls are counted by the page-side tracker (see {@link #waitForPageAndApiReady()}), which every page object
+	 * installs after its first action. A call that started before the tracker was installed on this page cannot be
+	 * seen; call {@code waitForPageAndApiReady()} once after navigating, before the action that triggers the call.
+	 */
 	public void waitApiToLoad() {
+		injectNetworkTracker();
 		try {
-			Boolean loaded = fluentWaitFor(driver -> {
-				Long activeRequests = (Long) driver().executeScript(
-						"return window.performance.getEntriesByType('resource').length;");
-				return activeRequests != null && activeRequests > 0;
-			}, 30, 500);
-			if (loaded == null) {
-				reporter.reportStep("Timed out after 30 seconds waiting for API resources to load", "warning", false);
+			Boolean idle = fluentWaitFor(driver -> {
+				Object result = driver().executeScript("return " + NO_PENDING_CALLS + ";");
+				return result instanceof Boolean && (Boolean) result;
+			}, 30, 250);
+			if (idle == null) {
+				reporter.reportStep("Timed out after 30 seconds waiting for API calls to finish", "warning", false);
 				return;
 			}
-			reporter.reportStep("API resources loaded successfully", "info", false);
+			reporter.reportStep("No API calls in flight", "info", false);
 		} catch (Exception e) {
 			reporter.reportStep("Wait for API to load failed: " + e.getMessage(), "warning", false);
 		}

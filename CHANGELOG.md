@@ -61,6 +61,15 @@ against this version but were not run, because they need their own applications 
 
 ### Selenium
 
+- **Full-page screenshots are stitched at the right place.** The browser cannot scroll past the bottom of the page, so the last
+  strip is taken from higher up than asked; it was drawn at the asked position, which repeated a band of the page and cut off the
+  real bottom (a 2500 px page in a 1000 px window lost its last 500 px). Each strip is now placed at the scroll position the page
+  reports, and the image is scaled by `devicePixelRatio`, so a HiDPI screen is stitched at its own scale.
+- **Behaviour change: `waitApiToLoad()` waits for API calls.** It returned as soon as the page had loaded any resource, so it never
+  waited for a call. It now waits (up to 30 seconds) until no XHR, fetch or jQuery AJAX call is in flight, as counted by the page-side
+  tracker that `waitForPageAndApiReady()` installs. A call that started before the tracker was installed on that page is not seen:
+  call `waitForPageAndApiReady()` once after navigating, then the action, then `waitApiToLoad()`. A page with no sub-resources no
+  longer waits out the whole 30 seconds.
 - **Secrets no longer reach the report through typed text, clicks, captured URLs or the Grid URL.** `clearAndType`, `typeAndTab` and
   `typeAndEnter` write `***` for a field of `type="password"`, or whose id, name or autocomplete mentions a password, secret, token or
   CVV (or that cannot be read); other fields still show the text. Clicking a filled password box no longer reports its value. With

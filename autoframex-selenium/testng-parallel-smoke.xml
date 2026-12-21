@@ -32,6 +32,7 @@
         <classes>
             <class name="com.framework.testng.ParallelExecutionSmokeTest"/>
             <class name="com.framework.testng.FailureContextBrowserTest"/>
+            <class name="com.framework.testng.WaitApiToLoadBrowserTest"/>
         </classes>
     </test>
 
