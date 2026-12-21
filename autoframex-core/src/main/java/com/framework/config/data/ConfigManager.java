@@ -246,6 +246,15 @@ public class ConfigManager {
     }
     
     /**
+     * The environment name this run is for: the suite parameter ({@code environment}, alias {@code env}), the
+     * {@code ENVIRONMENT} variable, the system properties, then {@code dev}; see
+     * {@link ConfigResolver#resolveEnvironment}. The same answer {@link ProjectDirector} routed the URL by.
+     */
+    public String getEnvironment() {
+        return ConfigResolver.resolveEnvironment(runtimeOverrides);
+    }
+
+    /**
      * Checks if configuration is initialized.
      * 
      * @return true if initialized

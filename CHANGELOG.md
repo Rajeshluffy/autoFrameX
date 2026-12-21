@@ -41,6 +41,17 @@ against this version but were not run, because they need their own applications 
   variable, `-D`, default). Booleans are strict: `true` or `false` (any case) only; anything else throws instead
   of silently meaning `false`. An unknown environment, an empty production URL, and a missing or empty data file
   (`DataLibrary`, the account file) throw with a message naming the key or file.
+- **Test events carry the environment the run used.** `CorrelationContext` read it once, at class load, from the `ENVIRONMENT` variable
+  alone, so a run started with `-Denv=qa` or a suite `environment` / `env` parameter still published `environment: "local"` and a
+  dashboard grouped every run together. Each test now starts with the run's environment (`ConfigManager.getEnvironment()`, the
+  same answer the URL is routed by). **Behaviour change:** with nothing set the event says `dev`, where the run actually went,
+  not `local`. New `CorrelationContext.init(String environment)`; `init()` still works.
+- **Failure categories are no longer UNKNOWN for the common cases.** A step reported as failed (`reportStep(..., "fail")`, how most
+  framework failures end) is `ASSERTION`. `SocketTimeoutException`, `UnknownHostException`, `java.net.http` timeouts and TLS
+  failures are `NETWORK` (only `SocketException` was); `java.util.concurrent.TimeoutException` and Selenium's
+  `ScriptTimeoutException` are `TIMEOUT`; a subclass of Selenium's `TimeoutException` or `NoSuchElementException` is recognised
+  (the match was on the exact class name); a cause chain that loops back on itself ends as `UNKNOWN` instead of overflowing the
+  stack. A failed step is `ASSERTION` whatever made it fail (a missing element, a timeout): it carries no cause to look at.
 - **`BASE_URL` no longer beats a suite's `baseUrl` parameter.** `ProjectDirector` read the variable as the environment tier of both
   `url` and `baseUrl`, so a CI agent with `BASE_URL` set sent a suite that named its own `baseUrl` somewhere else. The order is now
   every TestNG parameter (`url`, then `baseUrl`), then `BASE_URL`, then `-Durl` / `-DbaseUrl`, then the environment's URL: the

@@ -272,7 +272,7 @@ public abstract class Reporter implements StepReporter {
         ExtentTest child = parent.createNode(methodName);
         test.set(child);
 
-        CorrelationContext.init();
+        CorrelationContext.init(ConfigManager.getInstance().getEnvironment());
         testStartTimeMs.set(System.currentTimeMillis());
 
         logger.debug("✓ Method node created: " + methodName);

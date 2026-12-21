@@ -2,6 +2,8 @@ package com.framework.observability;
 
 import java.util.UUID;
 
+import com.framework.config.data.ConfigResolver;
+
 /**
  * ThreadLocal-backed holder for per-test correlation IDs.
  *
@@ -12,7 +14,6 @@ public final class CorrelationContext {
 
     private static final String EXECUTION_ID   = UUID.randomUUID().toString();
     private static final String BUILD_ID       = resolveEnv("BUILD_ID",    "local");
-    private static final String ENVIRONMENT_ID = resolveEnv("ENVIRONMENT", "local");
     private static final String COMMIT_ID      = resolveEnv("GIT_COMMIT",  "unknown");
     private static final String CONTAINER_ID   = resolveEnv("HOSTNAME",    "local");
 
@@ -20,15 +21,29 @@ public final class CorrelationContext {
 
     private CorrelationContext() {}
 
-    /** Generates a new traceId + sessionId for the current thread. Call from @BeforeMethod. */
+    /**
+     * Generates a new traceId + sessionId for the current thread, for the environment the {@code ENVIRONMENT} variable or
+     * the system properties name (else {@code dev}). Prefer {@link #init(String)} with the run's own environment.
+     */
     public static void init() {
+        init(ConfigResolver.resolveEnvironment(null));
+    }
+
+    /**
+     * Generates a new traceId + sessionId for the current thread. Call from @BeforeMethod.
+     *
+     * @param environment the environment this run is for ({@code ConfigManager#getEnvironment}); it used to be read
+     *                    once, at class load, from the {@code ENVIRONMENT} variable alone, so {@code -Denv=qa} or a
+     *                    suite parameter never showed up in the events
+     */
+    public static void init(String environment) {
         holder.set(new Context(
             UUID.randomUUID().toString(),
             BUILD_ID,
             EXECUTION_ID,
             UUID.randomUUID().toString(),
             String.valueOf(Thread.currentThread().getId()),
-            ENVIRONMENT_ID,
+            environment,
             COMMIT_ID,
             CONTAINER_ID
         ));
