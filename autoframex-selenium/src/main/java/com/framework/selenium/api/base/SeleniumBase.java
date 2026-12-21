@@ -71,6 +71,18 @@ public class SeleniumBase extends Reporter implements Browser, Element {
 	private static final ThreadLocal<ApiCaptureActions> API_CAPTURE = new ThreadLocal<>();
 
 	/**
+	 * The folder this test's browser downloads into: one per browser, emptied when the pool hands the browser to the
+	 * next test. Only a local Chrome started by the framework has one.
+	 *
+	 * @throws com.framework.exception.FrameworkException for any other browser (a Grid session downloads on the node)
+	 */
+	public Path getDownloadDirectory() {
+		return design.patterns.factory.browser.DownloadFolders.of(getDriver()).orElseThrow(
+				() -> new com.framework.exception.FrameworkException("No download folder is known for this browser: "
+						+ "only a local Chrome started by the framework has one (a remote Grid browser downloads on the node)."));
+	}
+
+	/**
 	 * Fetches the WebDriver instance for the current thread.
 	 *
 	 * @return RemoteWebDriver instance from the pool.

@@ -94,6 +94,42 @@ public class RetryEngineTest {
 		Assert.assertFalse(engine.retry(failed("patientTest", failure("problem four"))), "limit = 3 is used up");
 	}
 
+	// ------------------------------------------------- one invocation after another
+
+	@Test
+	public void aTestThatGaveUpAsDeterministicStartsItsNextInvocationFresh() throws Exception {
+		RetryEngine engine = new RetryEngine();
+
+		Assert.assertTrue(engine.retry(failed("patientTest", failure("login button missing"))));
+		Assert.assertFalse(engine.retry(failed("patientTest", failure("login button missing"))), "gave up: same failure twice");
+
+		Assert.assertTrue(engine.retry(failed("patientTest", failure("login button missing"))),
+				"the next invocation (invocationCount, a data row) is a new start, not 'the same way twice' again");
+	}
+
+	@Test
+	public void aTestThatUsedUpItsRetriesStartsItsNextInvocationFresh() throws Exception {
+		RetryEngine engine = new RetryEngine();
+
+		Assert.assertTrue(engine.retry(failed("plainTest", failure("first problem"))));
+		Assert.assertFalse(engine.retry(failed("plainTest", failure("second problem"))), "the one retry is used up");
+
+		Assert.assertTrue(engine.retry(failed("plainTest", failure("third problem"))),
+				"the next invocation gets its own retry; the count was left at the limit before");
+	}
+
+	@Test
+	public void forgettingAnInvocationDropsItsRetriesAndItsLastFailure() throws Exception {
+		RetryEngine engine = new RetryEngine();
+		ITestResult first = failed("plainTest", failure("page not ready"));
+		Assert.assertTrue(engine.retry(first));
+
+		engine.forget(first);   // what RetryStateCleaner does when the retried test passes
+
+		Assert.assertTrue(engine.retry(failed("plainTest", failure("page not ready"))),
+				"retry used and failure remembered would have said 'same way twice' and given up");
+	}
+
 	// ------------------------------------------------------- same failure twice
 
 	@Test

@@ -41,6 +41,21 @@ against this version but were not run, because they need their own applications 
   variable, `-D`, default). Booleans are strict: `true` or `false` (any case) only; anything else throws instead
   of silently meaning `false`. An unknown environment, an empty production URL, and a missing or empty data file
   (`DataLibrary`, the account file) throw with a message naming the key or file.
+- **Each browser downloads into its own folder.** The folder was `downloads/<id of the thread that built the options>`. The
+  pool builds all its pre-warmed drivers on its own start-up thread, so they shared one folder and collided on equal file names
+  (what the thread id was meant to prevent); a driver is used by whichever thread borrows it, so the id said nothing about who
+  downloads into it; a thread running many tests found the earlier tests' files; and thread ids repeat from run to run, so a test
+  could find a file left by an earlier run and pass. It is now `downloads/<run>/browser-<n>` (run = start time and process id),
+  one per browser, found with the new `SeleniumBase.getDownloadDirectory()` (throws for a browser the framework did not start
+  locally, such as a Grid session), and emptied when the pool hands the browser to the next test. **Behaviour change:** code that
+  built `downloads/<threadId>` itself must call `getDownloadDirectory()`. Folders of earlier runs are not deleted.
+- **A retried test no longer carries its retries into its next invocation.** `RetryEngine` lives as long as the test method and
+  TestNG asks it only about failures, so what one invocation used up was never forgotten: a test that failed once and passed on its
+  retry left its retry count and last failure behind, and the next invocation (`invocationCount`, a data-provider row, another
+  `<test>`), failing the same way, was judged "failed the same way twice" and not retried at all; one that gave up left its count
+  at the limit. The state is dropped when an invocation ends (no retry follows, or the new `RetryStateCleaner` listener sees it
+  pass; registered through the service file next to `TestAnnotationTransformer`), and the same method on two instances no longer
+  shares a count.
 - **A file that is not there is never uploaded, and never pasted into a dialog.** `fileUpload` / `fileUploadWithJs` passed the path
   straight to `sendKeys`; a missing file made the browser refuse it, and the refusal sent the upload to the OS-dialog fallback,
   which clicks the control, pastes the path with a Robot and presses Enter in whatever window has focus (a typo in a path could

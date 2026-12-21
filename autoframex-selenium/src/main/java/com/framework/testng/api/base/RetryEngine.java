@@ -43,7 +43,7 @@ public class RetryEngine implements IRetryAnalyzer {
 
     private static final Logger logger = LoggerFactory.getLogger(RetryEngine.class);
 
-    // Thread-safe maps — one entry per unique test invocation key
+    // Thread-safe maps — one entry per test invocation that is being retried; removed when the invocation ends
     private final Map<String, Integer> countMap        = new ConcurrentHashMap<>();
     private final Map<String, String>  previousFailureMap = new ConcurrentHashMap<>();
 
@@ -51,6 +51,7 @@ public class RetryEngine implements IRetryAnalyzer {
     public boolean retry(ITestResult result) {
         if (result.isSuccess()) {
             result.setStatus(ITestResult.SUCCESS);
+            forget(result);
             return false;
         }
 
@@ -65,6 +66,7 @@ public class RetryEngine implements IRetryAnalyzer {
         if (failure.equals(previousFailure)) {
             logger.warn("Not retrying {}: it failed the same way twice - {}", name, failure);
             result.setStatus(ITestResult.FAILURE);
+            forget(key);
             return false;
         }
 
@@ -80,7 +82,24 @@ public class RetryEngine implements IRetryAnalyzer {
             logger.warn("Not retrying {}: all {} retries used - {}", name, maxTry, failure);
         }
         result.setStatus(ITestResult.FAILURE);
+        forget(key);
         return false;
+    }
+
+    /**
+     * Drops what is remembered about one test invocation. The analyzer lives as long as the test method, and
+     * {@code invocationCount}, a data provider or a second {@code <test>} run the same method again; what the first
+     * invocation used up (its retries, the failure it last had) must not count against the next one. Called when the
+     * invocation ends: here when no retry follows, and by {@link RetryStateCleaner} when a retried test passes (TestNG
+     * asks the analyzer only about failures, so a pass is otherwise never seen).
+     */
+    void forget(ITestResult result) {
+        forget(buildKey(result));
+    }
+
+    private void forget(String key) {
+        countMap.remove(key);
+        previousFailureMap.remove(key);
     }
 
     /**
@@ -156,6 +175,11 @@ public class RetryEngine implements IRetryAnalyzer {
 
     private String buildKey(ITestResult result) {
         StringBuilder key = new StringBuilder(result.getMethod().getQualifiedName());
+        // The same method on two instances (a @Factory, or one class run by several <test>s) must not share a count.
+        Object instance = result.getInstance();
+        if (instance != null) {
+            key.append('@').append(System.identityHashCode(instance));
+        }
         Object[] params = result.getParameters();
         if (params != null && params.length > 0) {
             key.append('_').append(java.util.Arrays.deepHashCode(params));

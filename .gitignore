@@ -64,3 +64,6 @@ performance/jmeter/results/
 *.p12
 *.jks
 *.keystore
+
+# Browser downloads made by test runs (see DownloadFolders)
+downloads/

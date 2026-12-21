@@ -1,1 +1,2 @@
 com.framework.testng.api.base.TestAnnotationTransformer
+com.framework.testng.api.base.RetryStateCleaner

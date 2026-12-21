@@ -127,6 +127,8 @@
             <class name="com.framework.testng.FailureCategorizerSeleniumTest"/>
             <class name="com.framework.selenium.api.actions.FileUploadPathTest"/>
             <class name="com.framework.selenium.api.actions.HiddenWaitTest"/>
+            <class name="com.framework.testng.api.base.RetryStateAcrossInvocationsTest"/>
+            <class name="design.patterns.factory.browser.DownloadFoldersTest"/>
             <class name="com.framework.selenium.api.actions.FileUploadRemoteSessionTest"/>
             <class name="com.framework.utils.VideoRecorderAlertTest"/>
             <class name="design.patterns.factory.browser.BrowserHeadlessConfigTest"/>

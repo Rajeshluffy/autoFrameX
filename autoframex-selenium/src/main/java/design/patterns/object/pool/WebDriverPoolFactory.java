@@ -612,6 +612,9 @@ public final class WebDriverPoolFactory implements AutoCloseable {
 
         try { js.executeScript("window.sessionStorage.clear();"); }
         catch (Exception e) { logger.debug("sessionStorage clear failed: " + e.getMessage()); }
+
+        // What the previous test downloaded: this test would find it (and a wait for "a file" would pass at once).
+        design.patterns.factory.browser.DownloadFolders.clear(driver);
         logger.trace("State reset complete");
     }
 

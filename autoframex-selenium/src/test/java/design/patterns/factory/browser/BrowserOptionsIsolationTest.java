@@ -2,7 +2,6 @@ package design.patterns.factory.browser;
 
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicReference;
 
 import org.openqa.selenium.chrome.ChromeOptions;
 import org.testng.Assert;
@@ -44,31 +43,6 @@ public class BrowserOptionsIsolationTest {
 	}
 
 	@Test
-	public void chromeDownloadDirectoryIsKeyedByCallingThreadId() throws InterruptedException {
-		ChromeBrowser browser = ChromeBrowser.getInstance();
-		AtomicReference<String> pathFromThreadA = new AtomicReference<>();
-		AtomicReference<String> pathFromThreadB = new AtomicReference<>();
-
-		Thread threadA = new Thread(() ->
-				pathFromThreadA.set(downloadDirOf(browser.getBrowserOptions())), "options-test-thread-A");
-		Thread threadB = new Thread(() ->
-				pathFromThreadB.set(downloadDirOf(browser.getBrowserOptions())), "options-test-thread-B");
-
-		threadA.start();
-		threadA.join();
-		threadB.start();
-		threadB.join();
-
-		Assert.assertNotNull(pathFromThreadA.get());
-		Assert.assertNotNull(pathFromThreadB.get());
-		Assert.assertNotEquals(pathFromThreadA.get(), pathFromThreadB.get(),
-				"Two different threads must get two different download directories — a shared "
-				+ "directory would let concurrent Chrome instances collide on identical filenames.");
-		Assert.assertTrue(pathFromThreadA.get().endsWith(String.valueOf(threadA.getId())));
-		Assert.assertTrue(pathFromThreadB.get().endsWith(String.valueOf(threadB.getId())));
-	}
-
-	@Test
 	public void headlessSystemPropertyControlsChromeHeadlessArgument() {
 		String previous = System.getProperty("headless");
 		try {
@@ -103,13 +77,6 @@ public class BrowserOptionsIsolationTest {
 				"Found a hardcoded --remote-debugging-port argument — this caused "
 				+ "SessionNotCreatedException (\"unable to connect to renderer\") under concurrent "
 				+ "local Chrome launches. Let ChromeDriver auto-assign the port per instance.");
-	}
-
-	@SuppressWarnings("unchecked")
-	private static String downloadDirOf(ChromeOptions options) {
-		Map<String, Object> chromeOptions = (Map<String, Object>) options.asMap().get("goog:chromeOptions");
-		Map<String, Object> prefs = (Map<String, Object>) chromeOptions.get("prefs");
-		return (String) prefs.get("download.default_directory");
 	}
 
 	@SuppressWarnings("unchecked")
