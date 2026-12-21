@@ -41,6 +41,13 @@ against this version but were not run, because they need their own applications 
   variable, `-D`, default). Booleans are strict: `true` or `false` (any case) only; anything else throws instead
   of silently meaning `false`. An unknown environment, an empty production URL, and a missing or empty data file
   (`DataLibrary`, the account file) throw with a message naming the key or file.
+- **Masking covers more.** `EncryptionUtils.maskSensitiveValues` now masks single-quoted values (`password='x'`, SQL
+  `WHERE password = 'x'`), the password in `https://user:pw@host`, and the names `passphrase`, `credential(s)`, `cookie`,
+  `jsessionid` and `sessionid`. A value that contains a comma, `&` or a space and is not in quotes is still cut at it. **Behaviour
+  change:** `EncryptionUtils.mask(value)` (and `mask()` in the test base classes) shows the first and last two characters only for a
+  value of 16 or more characters; a shorter one is `***`. The Extent report's entry for an unexpected failure (an `Assert`, a
+  timeout, an exception) is written from a masked copy of the exception, so `password=...` in a JDBC or HTTP error no longer
+  appears in the HTML; an exception without secrets is reported unchanged.
 - **Behaviour change: `EncryptionUtils`** throws when no key is configured, instead of returning `null`.
 - `SecretDetector` checks a configuration map's keys by name as well as its values, so `db.password=hunter2`
   (a short value no pattern matches) is reported. Placeholders (`${DB_PASSWORD}`, `<...>`, `ENC(...)`, `***`),
@@ -54,6 +61,11 @@ against this version but were not run, because they need their own applications 
 
 ### Selenium
 
+- **Secrets no longer reach the report through typed text, clicks, captured URLs or the Grid URL.** `clearAndType`, `typeAndTab` and
+  `typeAndEnter` write `***` for a field of `type="password"`, or whose id, name or autocomplete mentions a password, secret, token or
+  CVV (or that cannot be read); other fields still show the text. Clicking a filled password box no longer reports its value. With
+  `maskSecrets=true` the API capture masks `?access_token=...`-style values in the URL (cURL files and `collected_apis.txt`), and
+  the Grid hub URL is logged and quoted in its error with `user:key@` credentials masked. `typeAlert` still reports what was typed.
 - **A failed report step now says which page the browser was on.** Under every failed step the report adds one line:
   `Page at the failure: <URL> | title: <title>` (a credential in the URL is masked, a long one is cut). A failure like "the Leads
   link is missing" can then be read as "the browser was back on the login page" without opening the screenshot. An open alert is

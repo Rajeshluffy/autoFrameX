@@ -36,12 +36,13 @@ public class TypeActions {
 				return;
 			}
 
+			String shown = ElementSupport.reportable(visibleElement, data);   // read before typing: the page may change after
 			long typeStartNanos = PerfClock.start();
 			visibleElement.clear();
 			visibleElement.sendKeys(data);
 			long typeMs = PerfClock.elapsedMs(typeStartNanos);
 			reporter.reportStep(String.format("Typed text: %s (wait: %dms, type: %dms, total: %dms)",
-					data, waitMs, typeMs, waitMs + typeMs), "info", false);
+					shown, waitMs, typeMs, waitMs + typeMs), "info", false);
 
 		} catch (TestStepFailedException e) {
 			// The step already failed (e.g. "Element not visible for typing"): do not retype into it.
@@ -79,12 +80,13 @@ public class TypeActions {
 					"Element not visible for typing: " + ElementSupport.describe(ele), true);
 			long waitMs = PerfClock.elapsedMs(waitStartNanos);
 
+			String shown = ElementSupport.reportable(visibleElement, data);   // read before typing: Enter or Tab may leave the page
 			long typeStartNanos = PerfClock.start();
 			visibleElement.clear();
 			visibleElement.sendKeys(data, key);
 			long typeMs = PerfClock.elapsedMs(typeStartNanos);
 			reporter.reportStep(String.format("%s: %s (wait: %dms, type: %dms, total: %dms)",
-					doneMessage, data, waitMs, typeMs, waitMs + typeMs), "info", false);
+					doneMessage, shown, waitMs, typeMs, waitMs + typeMs), "info", false);
 		} catch (TestStepFailedException e) {
 			throw e;
 		} catch (Exception e) {

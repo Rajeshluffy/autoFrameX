@@ -59,6 +59,7 @@ public final class EncryptionUtils {
     // would warrant OWASP's higher password-hashing minimums).
     private static final int PBKDF2_ITERATIONS = 120_000;
     private static final int AES_KEY_LENGTH_BITS = 256;
+    private static final int MIN_LENGTH_TO_SHOW_ENDS = 16;
 
     // Patterns for masking sensitive values in log strings.
     //
@@ -76,7 +77,8 @@ public final class EncryptionUtils {
     // about 16 s for 20,000 characters, on every log line. Anchored, it is linear and
     // matches exactly what the unanchored form matched.
     private static final String KEY =
-            "(?<![\\w.-])[\\w.-]*(?:password|passwd|pwd|secret|token|key|auth\\b)";
+            "(?<![\\w.-])[\\w.-]*(?:password|passwd|pwd|passphrase|credentials?|secret|token|key"
+            + "|cookie|jsessionid|sessionid|auth\\b)";
     private static final String OPT_QUOTE = "(?:\\\\?[\"'])?";
 
     /** Authorization: scheme credentials -- masks scheme and credentials together. */
@@ -89,6 +91,11 @@ public final class EncryptionUtils {
     /** key=value or key: value -- value runs to the next delimiter, not to end of line. */
     private static final Pattern PLAIN_VALUE_PATTERN = Pattern.compile(
             "(?i)(" + KEY + OPT_QUOTE + "\\s*[=:]\\s*)([^\\s,;&\"'\\\\}\\]]+)");
+    /** key='single quoted value' -- SQL text, Python-style maps; value may contain spaces and escaped quotes. */
+    private static final Pattern SINGLE_QUOTED_VALUE_PATTERN = Pattern.compile(
+            "(?i)(" + KEY + OPT_QUOTE + "\\s*[=:]\\s*\\\\?')((?:[^'\\\\]|\\\\.)*)");
+    /** scheme://user:password@host -- the password part of credentials carried in a URL. */
+    private static final Pattern URL_CREDENTIALS_PATTERN = Pattern.compile("(://[^/\\s:@]+:)([^@/\\s]+)(@)");
     private static final Pattern BEARER_PATTERN =
             Pattern.compile("(?i)(Bearer\\s+)([A-Za-z0-9\\-._~+/]+=*)");
 
@@ -185,19 +192,23 @@ public final class EncryptionUtils {
         String masked = AUTH_HEADER_PATTERN.matcher(logLine).replaceAll("$1***");
         masked = BEARER_PATTERN.matcher(masked).replaceAll("$1***");
         masked = QUOTED_VALUE_PATTERN.matcher(masked).replaceAll("$1***");
+        masked = SINGLE_QUOTED_VALUE_PATTERN.matcher(masked).replaceAll("$1***");
         masked = PLAIN_VALUE_PATTERN.matcher(masked).replaceAll("$1***");
+        masked = URL_CREDENTIALS_PATTERN.matcher(masked).replaceAll("$1***$3");
         return masked;
     }
 
     /**
      * Returns a masked representation of {@code value} for display in logs.
-     * Shows the first 2 and last 2 characters with asterisks in between.
+     * Shows the first 2 and last 2 characters with asterisks in between, but only for a value of 16 characters or
+     * more: on a shorter one, those 4 characters are a quarter or more of the secret (4 of 12 for an ordinary
+     * password is a third), so a shorter value is hidden completely.
      *
      * @param value the sensitive value to mask
-     * @return masked string, e.g. {@code "ab***yz"}
+     * @return masked string, e.g. {@code "ab***yz"}, or {@code "***"} for a short value
      */
     public static String mask(String value) {
-        if (value == null || value.length() <= 4) return "***";
+        if (value == null || value.length() < MIN_LENGTH_TO_SHOW_ENDS) return "***";
         return value.substring(0, 2) + "***" + value.substring(value.length() - 2);
     }
 

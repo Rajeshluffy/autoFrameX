@@ -548,7 +548,7 @@ public class ProjectSpecificMethods extends SeleniumBase {
 	}
 
 	/**
-	 * Masks a sensitive value for safe logging (shows first 2 and last 2 chars).
+	 * Masks a sensitive value for safe logging (shows first 2 and last 2 chars of a value of 16 or more; shorter is {@code ***}).
 	 * Delegates to {@link EncryptionUtils#mask}.
 	 * <pre>
 	 *   reportStep("Password used: " + mask(password), "info", false);

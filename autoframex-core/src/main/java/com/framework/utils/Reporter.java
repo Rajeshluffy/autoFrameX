@@ -552,12 +552,13 @@ public abstract class Reporter implements StepReporter {
         String evidenceFile = failureEvidenceFile.get();
         failureEvidenceFile.remove();
         try {
-            Throwable thrown = result.getThrowable();
+            Throwable raw = result.getThrowable();
             ExtentTest node = test.get();
-            if (result.getStatus() != ITestResult.FAILURE || thrown == null || node == null
-                    || thrown instanceof com.framework.exception.TestStepFailedException) {
+            if (result.getStatus() != ITestResult.FAILURE || raw == null || node == null
+                    || raw instanceof com.framework.exception.TestStepFailedException) {
                 return;
             }
+            Throwable thrown = MaskedThrowable.of(raw);   // a message such as "password=..." must not reach the HTML
             Media media = null;
             if (evidenceFile != null) {
                 try {

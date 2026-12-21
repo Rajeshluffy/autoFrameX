@@ -13,6 +13,7 @@ import org.openqa.selenium.firefox.FirefoxOptions;
 import org.openqa.selenium.remote.RemoteWebDriver;
 
 import com.framework.config.data.ConfigResolver;
+import com.framework.utils.EncryptionUtils;
 
 /**
  * Routes driver creation through a Selenium Grid hub.
@@ -85,13 +86,14 @@ public class RemoteGridBrowser implements Browser {
             if (capabilities != null) {
                 options = options.merge(capabilities);
             }
-            logger.info("Connecting to Selenium Grid: " + hubUrl + " [browser=" + browserName + "]");
+            logger.info("Connecting to Selenium Grid: " + EncryptionUtils.maskSensitiveValues(hubUrl)
+                    + " [browser=" + browserName + "]");
             RemoteWebDriver driver = new RemoteWebDriver(new URL(hubUrl), options);
             useLocalFileUploads(driver);
             return driver;
         } catch (MalformedURLException e) {
             throw new RuntimeException(
-                "Invalid Selenium Grid hub URL: '" + hubUrl + "'. "
+                "Invalid Selenium Grid hub URL: '" + EncryptionUtils.maskSensitiveValues(hubUrl) + "'. "
                 + "Set autoFrameX.grid.hub.url in frameworkConfig.properties "
                 + "(or pass -DgridHubUrl=<url> / set GRID_HUB_URL when no PoolConfig is involved).", e);
         }

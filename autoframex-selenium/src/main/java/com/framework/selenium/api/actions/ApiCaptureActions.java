@@ -786,7 +786,7 @@ public class ApiCaptureActions {
 					.append(" | ").append(api.method)
 					.append(" | ").append(api.status == null ? "-" : api.status)
 					.append(" | ").append(api.resourceType == null ? "Other" : api.resourceType)
-					.append(" | ").append(api.url).append('\n');
+					.append(" | ").append(maskSecrets ? EncryptionUtils.maskSensitiveValues(api.url) : api.url).append('\n');
 			if (api.failure != null) {
 				collected.append("# no response: ").append(api.failure).append('\n');
 			}
@@ -869,7 +869,7 @@ public class ApiCaptureActions {
 			boolean maskSecrets) {
 		StringBuilder curl = new StringBuilder("curl --location --request ")
 				.append(method == null ? "GET" : method)
-				.append(" '").append(shellQuote(url)).append('\'');
+				.append(" '").append(shellQuote(maskSecrets ? EncryptionUtils.maskSensitiveValues(url) : url)).append('\'');
 
 		if (headers != null) {
 			for (Map.Entry<String, String> header : headers.entrySet()) {
