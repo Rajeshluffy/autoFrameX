@@ -41,6 +41,14 @@ against this version but were not run, because they need their own applications 
   variable, `-D`, default). Booleans are strict: `true` or `false` (any case) only; anything else throws instead
   of silently meaning `false`. An unknown environment, an empty production URL, and a missing or empty data file
   (`DataLibrary`, the account file) throw with a message naming the key or file.
+- **`<test>` blocks with different settings no longer share one configuration.** With `parallel="tests"`, two `<test>`s with the
+  same `configClass` (a Chrome one and a Firefox one, say) shared one `ConfigManager` context, and each `@BeforeTest` rebuilt it
+  for both: the test that started last decided the browser, the URL and the rest for the other, with only a log line to say so.
+  `ConfigManager.resolveContextId` now gives each distinct set of settings its own context (the first keeps the plain id, the next
+  ones `<id>#2`, `<id>#3`); the same settings always resolve to the same id from every hook and thread, and the name of the test is
+  not a setting. **Behaviour change:** the WebDriver pool is keyed by the same id, so a `<test>` with different settings now also gets
+  its own pool (and is shut down with the others). A `contextId` parameter is still used as given, for tests that should share one
+  context on purpose; those still rebuild on a change, as before.
 - **`RetryUtils.CircuitBreaker` lets exactly one trial call through when half open.** It documented "one trial call" but let every
   caller through once the timeout had passed, so a service that was still down took the whole burst; the OPEN to HALF_OPEN step
   was not atomic; a success of a call that began before the breaker opened closed it again; and a trial that ended in an `Error`

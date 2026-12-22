@@ -1,5 +1,6 @@
 package com.framework.config.data;
 
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.Set;
 import java.util.Objects;
@@ -87,6 +88,14 @@ public class ConfigManager {
      * {@code CONFIG_CLASS} env var, then the {@code configClass} system property,
      * then {@link #DEFAULT_CONTEXT}.
      *
+     * <p>Two {@code <test>} blocks with the same {@code configClass} but different settings (a Chrome one and a
+     * Firefox one, say) must not share a configuration: with {@code parallel="tests"} each {@code @BeforeTest} rebuilt
+     * the shared one for both, and the test that started last decided the browser and the URL for the other. So,
+     * unless a {@code contextId} is given (the user's own choice, used as it is), each distinct set of settings gets
+     * its own context: the first keeps the plain id, the next ones {@code <id>#2}, {@code <id>#3}, and so on. The same
+     * settings always resolve to the same id, whichever hook asks and on whichever thread, and the name of the test is
+     * not a setting.
+     *
      * @param params suite/test/method parameters; may be {@code null} (e.g. from
      *               Cucumber hooks that have no TestNG XML params available)
      * @return a non-null context id
@@ -95,7 +104,12 @@ public class ConfigManager {
         if (params != null) {
             String explicit = params.get("contextId");
             if (explicit != null && !explicit.isBlank()) return explicit;
+        }
+        return isolateBySettings(baseContextId(params), params);
+    }
 
+    private static String baseContextId(Map<String, String> params) {
+        if (params != null) {
             String configClass = params.get("configClass");
             if (configClass != null && !configClass.isBlank()) return configClass;
         }
@@ -106,6 +120,39 @@ public class ConfigManager {
         if (sysConfigClass != null && !sysConfigClass.isBlank()) return sysConfigClass;
 
         return DEFAULT_CONTEXT;
+    }
+
+    /** The settings seen so far for each base context id, in order; a setting set's position is its suffix. */
+    private static final Map<String, java.util.List<String>> SETTINGS_SEEN = new java.util.HashMap<>();
+
+    /** Keys that choose the context rather than configure it. */
+    private static final Set<String> CONTEXT_KEYS = Set.of("contextId", "configClass");
+
+    private static String isolateBySettings(String base, Map<String, String> params) {
+        if (params == null || params.isEmpty()) {
+            return base;
+        }
+        Map<String, String> settings = new TreeMap<>();
+        params.forEach((key, value) -> {
+            if (!BOOKKEEPING_KEYS.contains(key) && !CONTEXT_KEYS.contains(key)) {
+                settings.put(key, value == null ? "" : value);
+            }
+        });
+        String fingerprint = settings.toString();
+        synchronized (SETTINGS_SEEN) {
+            java.util.List<String> seen = SETTINGS_SEEN.computeIfAbsent(base, k -> new java.util.ArrayList<>());
+            int position = seen.indexOf(fingerprint);
+            if (position < 0) {
+                seen.add(fingerprint);
+                position = seen.size() - 1;
+                if (position > 0) {
+                    logger.info("A <test> with settings that differ from the others in context '{}' gets its own "
+                            + "context '{}#{}', so the tests do not share one configuration: {}",
+                            base, base, position + 1, settings.keySet());
+                }
+            }
+            return position == 0 ? base : base + "#" + (position + 1);
+        }
     }
 
     /**
@@ -213,9 +260,9 @@ public class ConfigManager {
         ConcurrentMap<String, String> next = new ConcurrentHashMap<>(incoming);
         config = ProjectDirector.construct(next);
         runtimeOverrides = next;
-        logger.warn("Configuration rebuilt for test '{}'; changed settings: {}. Tests that run in "
-                + "parallel in the same context share this one configuration - give each <test> its own "
-                + "'contextId' parameter to keep them apart.", incoming.get("testName"), changed);
+        logger.warn("Configuration rebuilt for test '{}'; changed settings: {}. This context was given an explicit "
+                + "'contextId' and so is shared by every <test> that names it: tests running in parallel in it "
+                + "now see these settings.", incoming.get("testName"), changed);
     }
 
     /** Parameters TestNG adds to every <test>; they differ per test without being settings. */
