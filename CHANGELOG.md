@@ -41,6 +41,19 @@ against this version but were not run, because they need their own applications 
   variable, `-D`, default). Booleans are strict: `true` or `false` (any case) only; anything else throws instead
   of silently meaning `false`. An unknown environment, an empty production URL, and a missing or empty data file
   (`DataLibrary`, the account file) throw with a message naming the key or file.
+- **The `retryCount` of a test event counts retries.** It was `getCurrentInvocationCount() - 1`, the number of times TestNG had run the
+  method: an `invocationCount` of 3 reported 0, 1, 2 retries for a test that was never retried, and a real retry was not seen as
+  one. New `RetryCount.of(result)` (core) counts the earlier attempts of the same invocation that TestNG marked as retried.
+- **`JsActions.chooseDate` no longer builds its script from the value.** An apostrophe in the value ended the string (a script error)
+  and anything else in it ran as JavaScript; the value is now an argument of the script.
+- **Page-object elements follow the thread that uses them.** `BasePage` bound its `@FindBy` elements to the browser of the thread
+  that built the page, so a page built on one thread and used on another (a field of a class that parallel methods share) drove the
+  wrong browser, a page kept from an earlier test drove a browser the pool had given to someone else, and a page could not be built
+  before the thread had a browser. Each lookup now uses the browser the calling thread has at that moment.
+- **`DataLibrary` keys its cache by the real file and hands out copies.** The key was the file name alone, so the same name under another
+  `-DdataDir` returned the first folder's rows, and `users` and `./users` were two entries; the cached arrays were returned as they
+  were, so a test that changed a row changed it for every later reader. `readExcelAsAccount` now accepts an absolute path (it put the
+  working folder in front of it).
 - **`<test>` blocks with different settings no longer share one configuration.** With `parallel="tests"`, two `<test>`s with the
   same `configClass` (a Chrome one and a Firefox one, say) shared one `ConfigManager` context, and each `@BeforeTest` rebuilt it
   for both: the test that started last decided the browser, the URL and the rest for the other, with only a log line to say so.

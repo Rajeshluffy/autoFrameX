@@ -52,7 +52,9 @@ public class JsActions {
 
 	public void chooseDate(WebElement ele, String data) {
 		try {
-			driver().executeScript("arguments[0].setAttribute('value', '" + data + "')", ele);
+			// The value is an argument, not part of the script: an apostrophe in it would end the string and anything
+			// else in it would run as JavaScript.
+			driver().executeScript("arguments[0].setAttribute('value', arguments[1])", ele, data);
 			reporter.reportStep("Date set: " + data, "pass", false);
 		} catch (Exception e) {
 			reporter.reportStep("Date selection failed: " + e.getMessage(), "fail", true);

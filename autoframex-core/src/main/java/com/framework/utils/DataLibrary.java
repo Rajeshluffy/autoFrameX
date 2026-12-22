@@ -30,7 +30,9 @@ import com.framework.config.data.ConfigResolver;
  * configurable base directory (default {@code ./data}, see {@link #baseDataDir()}).
  *
  * <p>Parsed data is cached in a {@link ConcurrentHashMap} so multiple test
- * classes sharing the same file only pay the I/O cost once per JVM run.
+ * classes sharing the same file only pay the I/O cost once per JVM run. The cache is keyed by the file's real path
+ * (the same name under another {@code -DdataDir} is another file, {@code ./users} and {@code users} are one), and every
+ * caller gets its own copy of the rows, so changing what you were handed changes nothing for the next reader.
  *
  * <p>Cache eviction is not needed for test runs — the JVM exits after the
  * suite finishes, clearing all state automatically.
@@ -72,7 +74,8 @@ public class DataLibrary {
      *         or throws {@link FrameworkException} if the file is missing, unreadable or has no data rows
      */
     public static Object[][] readExcelData(String excelFileName) {
-        return cache.computeIfAbsent("xlsx:" + excelFileName, k -> loadFromDisk(excelFileName));
+        Path file = dataFile(excelFileName + ".xlsx");
+        return copyOf(cache.computeIfAbsent("xlsx:" + cacheKey(file), k -> loadFromDisk(file)));
     }
 
     // =========================================================================
@@ -87,7 +90,8 @@ public class DataLibrary {
      * @return two-dimensional array, or throws {@link FrameworkException} if the file is missing, unreadable or has no data rows
      */
     public static Object[][] readCsvData(String fileName) {
-        return cache.computeIfAbsent("csv:" + fileName, k -> loadDelimited(fileName + ".csv", ","));
+        Path file = dataFile(fileName + ".csv");
+        return copyOf(cache.computeIfAbsent("delimited:,:" + cacheKey(file), k -> loadDelimited(file, ",")));
     }
 
     /**
@@ -98,7 +102,8 @@ public class DataLibrary {
      * @return two-dimensional array, or throws {@link FrameworkException} if the file is missing, unreadable or has no data rows
      */
     public static Object[][] readTsvData(String fileName) {
-        return cache.computeIfAbsent("tsv:" + fileName, k -> loadDelimited(fileName + ".tsv", "\t"));
+        Path file = dataFile(fileName + ".tsv");
+        return copyOf(cache.computeIfAbsent("delimited:\t:" + cacheKey(file), k -> loadDelimited(file, "\t")));
     }
 
     /**
@@ -110,8 +115,9 @@ public class DataLibrary {
      * @return two-dimensional array, or throws {@link FrameworkException} if the file is missing, unreadable or has no data rows
      */
     public static Object[][] readDelimitedData(String fileName, String delimiter) {
-        return cache.computeIfAbsent("delimited:" + delimiter + ":" + fileName,
-                k -> loadDelimited(fileName, delimiter));
+        Path file = dataFile(fileName);
+        return copyOf(cache.computeIfAbsent("delimited:" + delimiter + ":" + cacheKey(file),
+                k -> loadDelimited(file, delimiter)));
     }
 
     // =========================================================================
@@ -152,8 +158,10 @@ public class DataLibrary {
      */
     
     public static List<Object[]> readExcelAsAccount(String excelPath) {
-        String path = System.getProperty("user.dir") + File.separator + excelPath;
-        File file = new File(path);
+        // An absolute path is used as given; a relative one is relative to the working folder, as it always was.
+        File file = Path.of(excelPath).isAbsolute() ? new File(excelPath)
+                : new File(System.getProperty("user.dir") + File.separator + excelPath);
+        String path = file.getPath();
         
         if (!file.exists()) {
             // An empty list makes a data-driven test run nothing, and the build stays green.
@@ -210,8 +218,41 @@ public class DataLibrary {
     // Private helpers
     // -------------------------------------------------------------------------
 
-    private static Object[][] loadDelimited(String fileName, String delimiter) {
-        String path = baseDataDir() + "/" + fileName;
+    /**
+     * The file under the data folder, as an absolute, normalised path (so {@code ./users.csv} and {@code users.csv}
+     * are one file). A name that is already absolute is used as it is.
+     */
+    private static Path dataFile(String fileName) {
+        try {
+            return Path.of(baseDataDir()).resolve(fileName).toAbsolutePath().normalize();
+        } catch (java.nio.file.InvalidPathException e) {
+            throw new FrameworkException("Invalid data file name '" + fileName + "': " + e.getMessage(), e);
+        }
+    }
+
+    /** What identifies a file in the cache: its real path, so another data folder or another spelling is told apart correctly. */
+    private static String cacheKey(Path file) {
+        try {
+            return file.toFile().getCanonicalPath();
+        } catch (IOException e) {
+            return file.toString();
+        }
+    }
+
+    /**
+     * A copy of the grid: the cache keeps the original, and a test that changed a row it was handed (they are plain
+     * arrays) changed it for every later reader.
+     */
+    private static Object[][] copyOf(Object[][] grid) {
+        Object[][] copy = new Object[grid.length][];
+        for (int i = 0; i < grid.length; i++) {
+            copy[i] = grid[i].clone();
+        }
+        return copy;
+    }
+
+    private static Object[][] loadDelimited(Path file, String delimiter) {
+        String path = file.toString();
         logger.info("Loading delimited data from: " + path + " (delimiter: [" + delimiter + "])");
 
         // The delimiter is a literal separator ("|" and "." must not be read as regex), a quoted cell may hold the
@@ -239,11 +280,11 @@ public class DataLibrary {
         return rows.toArray(new Object[0][]);
     }
 
-    private static Object[][] loadFromDisk(String excelFileName) {
-        String path = baseDataDir() + "/" + excelFileName + ".xlsx";
+    private static Object[][] loadFromDisk(Path excelFile) {
+        String path = excelFile.toString();
         logger.info("Loading Excel data from: " + path);
 
-        File file = new File(path);
+        File file = excelFile.toFile();
         if (!file.isFile()) {
             throw new FrameworkException("Excel data file not found: " + file.getAbsolutePath()
                     + " (set -DdataDir to change the data folder)");

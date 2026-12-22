@@ -25,6 +25,7 @@ import com.aventstack.extentreports.model.Media;
 import com.framework.config.data.ConfigManager;
 
 import com.framework.observability.CorrelationContext;
+import com.framework.observability.RetryCount;
 import com.framework.observability.FailureCategorizer;
 import com.framework.observability.FlakyTestTracker;
 import com.framework.observability.ResourceUsageAccumulator;
@@ -509,7 +510,7 @@ public abstract class Reporter implements StepReporter {
                 .status(passed ? "PASS" : status == ITestResult.SKIP ? "SKIP" : "FAIL")
                 .failureCategory(FailureCategorizer.categorize(result.getThrowable()))
                 .failureMessage(result.getThrowable() != null ? result.getThrowable().getMessage() : null)
-                .retryCount(result.getMethod().getCurrentInvocationCount() - 1)
+                .retryCount(RetryCount.of(result))
                 .flakyScore(FlakyTestTracker.getInstance().getFlakyScore(testName))
                 .traceId(ctx.getTraceId())
                 .buildId(ctx.getBuildId())

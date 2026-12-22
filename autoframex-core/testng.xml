@@ -27,8 +27,10 @@
             <class name="com.framework.config.data.ProjectDirectorUrlPrecedenceTest"/>
             <class name="com.framework.utils.DataLibraryCsvQuotingTest"/>
             <class name="com.framework.observability.FailureCategorizerTest"/>
+            <class name="com.framework.observability.RetryCountTest"/>
             <class name="com.framework.utils.CorrelationEnvironmentTest"/>
             <class name="com.framework.utils.CircuitBreakerTest"/>
+            <class name="com.framework.utils.DataLibraryCacheTest"/>
             <class name="com.framework.config.data.ConfigManagerParallelTestsTest"/>
             <class name="com.framework.utils.DataLibraryFailureTest"/>
             <class name="com.framework.utils.ReporterClassNodeTest"/>

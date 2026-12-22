@@ -128,6 +128,8 @@
             <class name="com.framework.selenium.api.actions.FileUploadPathTest"/>
             <class name="com.framework.selenium.api.actions.HiddenWaitTest"/>
             <class name="com.framework.testng.api.base.RetryStateAcrossInvocationsTest"/>
+            <class name="com.framework.selenium.api.base.BasePageThreadBindingTest"/>
+            <class name="com.framework.selenium.api.actions.JsActionsEscapingTest"/>
             <class name="design.patterns.factory.browser.DownloadFoldersTest"/>
             <class name="com.framework.selenium.api.actions.FileUploadRemoteSessionTest"/>
             <class name="com.framework.utils.VideoRecorderAlertTest"/>
