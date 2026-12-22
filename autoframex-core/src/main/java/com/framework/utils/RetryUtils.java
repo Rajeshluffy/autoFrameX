@@ -1,6 +1,7 @@
 package com.framework.utils;
 
-import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.TimeUnit;
+import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -126,27 +127,35 @@ public final class RetryUtils {
      *   <li><b>CLOSED</b> — normal operation; failures are counted.</li>
      *   <li><b>OPEN</b> — calls are rejected immediately after {@code failureThreshold}
      *       consecutive failures. Transitions to HALF_OPEN after {@code resetTimeoutMs}.</li>
-     *   <li><b>HALF_OPEN</b> — one trial call is allowed; success closes the breaker,
-     *       failure re-opens it.</li>
+     *   <li><b>HALF_OPEN</b> — exactly one trial call is allowed, and every other call is rejected while it runs;
+     *       success closes the breaker, failure (an {@link Error} such as a failed assertion included) re-opens it
+     *       for another full timeout.</li>
      * </ul>
+     *
+     * <p>The outcome of a call that began before the breaker opened is ignored once it has: its success says nothing
+     * about the service now. Thread-safe.
      */
     public static final class CircuitBreaker {
 
         public enum State { CLOSED, OPEN, HALF_OPEN }
 
+        private static final Logger cbLogger = LoggerFactory.getLogger(CircuitBreaker.class);
+
         private final String name;
         private final int failureThreshold;
-        private final long resetTimeoutMs;
+        private final long resetTimeoutNanos;
+        private final LongSupplier nanoClock;
 
-        private volatile State state = State.CLOSED;
-        private final AtomicInteger consecutiveFailures = new AtomicInteger(0);
-        private volatile long openedAt = 0L;
-
-        private static final Logger cbLogger = LoggerFactory.getLogger(CircuitBreaker.class);
+        // All four are guarded by 'lock': the state machine is a few compare-and-set steps that must not interleave.
+        private final Object lock = new Object();
+        private State state = State.CLOSED;
+        private int consecutiveFailures;
+        private long openedAtNanos;
+        private boolean trialInFlight;
 
         /**
          * @param name             logical name for logging
-         * @param failureThreshold consecutive failures before opening the circuit
+         * @param failureThreshold consecutive failures before opening the circuit (at least 1)
          */
         public CircuitBreaker(String name, int failureThreshold) {
             this(name, failureThreshold, 30_000L);
@@ -154,13 +163,24 @@ public final class RetryUtils {
 
         /**
          * @param name             logical name for logging
-         * @param failureThreshold consecutive failures before opening the circuit
-         * @param resetTimeoutMs   milliseconds to wait before attempting a trial call
+         * @param failureThreshold consecutive failures before opening the circuit (at least 1)
+         * @param resetTimeoutMs   milliseconds to wait before attempting a trial call (not negative)
          */
         public CircuitBreaker(String name, int failureThreshold, long resetTimeoutMs) {
+            this(name, failureThreshold, resetTimeoutMs, System::nanoTime);
+        }
+
+        CircuitBreaker(String name, int failureThreshold, long resetTimeoutMs, LongSupplier nanoClock) {
+            if (failureThreshold < 1) {
+                throw new IllegalArgumentException("failureThreshold must be at least 1, was " + failureThreshold);
+            }
+            if (resetTimeoutMs < 0) {
+                throw new IllegalArgumentException("resetTimeoutMs must not be negative, was " + resetTimeoutMs);
+            }
             this.name = name;
             this.failureThreshold = failureThreshold;
-            this.resetTimeoutMs = resetTimeoutMs;
+            this.resetTimeoutNanos = TimeUnit.MILLISECONDS.toNanos(resetTimeoutMs);
+            this.nanoClock = nanoClock;
         }
 
         /**
@@ -168,7 +188,7 @@ public final class RetryUtils {
          *
          * @param action the operation to execute
          * @throws CircuitOpenException if the circuit is OPEN and the reset timeout
-         *                              has not elapsed
+         *                              has not elapsed, or a trial call is already running
          */
         public void execute(Runnable action) {
             execute(() -> { action.run(); return null; });
@@ -180,50 +200,89 @@ public final class RetryUtils {
          * @param <T>    return type
          * @param action the operation to execute
          * @return result of the action
-         * @throws CircuitOpenException if the circuit is OPEN
+         * @throws CircuitOpenException if the circuit is OPEN, or a trial call is already running
          */
         public <T> T execute(Supplier<T> action) {
-            checkState();
+            boolean trial = admit();
             try {
                 T result = action.get();
-                onSuccess();
+                onSuccess(trial);
                 return result;
-            } catch (Exception e) {
-                onFailure();
+            } catch (RuntimeException | Error e) {
+                onFailure(trial);
                 throw e;
             }
         }
 
-        public State getState() { return state; }
-        public int getFailureCount() { return consecutiveFailures.get(); }
+        public State getState() {
+            synchronized (lock) {
+                return state;
+            }
+        }
 
-        private void checkState() {
-            if (state == State.OPEN) {
-                if (System.currentTimeMillis() - openedAt >= resetTimeoutMs) {
+        public int getFailureCount() {
+            synchronized (lock) {
+                return consecutiveFailures;
+            }
+        }
+
+        /** Lets the call through (returning whether it is the trial call) or rejects it. */
+        private boolean admit() {
+            synchronized (lock) {
+                if (state == State.CLOSED) {
+                    return false;
+                }
+                if (state == State.OPEN) {
+                    if (nanoClock.getAsLong() - openedAtNanos < resetTimeoutNanos) {
+                        throw new CircuitOpenException("CircuitBreaker [" + name + "] is OPEN — call rejected");
+                    }
                     state = State.HALF_OPEN;
                     cbLogger.info("CircuitBreaker [" + name + "] → HALF_OPEN (trial call allowed)");
-                } else {
-                    throw new CircuitOpenException("CircuitBreaker [" + name + "] is OPEN — call rejected");
                 }
+                if (trialInFlight) {
+                    throw new CircuitOpenException("CircuitBreaker [" + name
+                            + "] is HALF_OPEN — a trial call is already running, call rejected");
+                }
+                trialInFlight = true;
+                return true;
             }
         }
 
-        private void onSuccess() {
-            consecutiveFailures.set(0);
-            if (state != State.CLOSED) {
-                state = State.CLOSED;
-                cbLogger.info("CircuitBreaker [" + name + "] → CLOSED");
+        private void onSuccess(boolean trial) {
+            synchronized (lock) {
+                if (trial) {
+                    trialInFlight = false;
+                    state = State.CLOSED;
+                    consecutiveFailures = 0;
+                    cbLogger.info("CircuitBreaker [" + name + "] → CLOSED");
+                } else if (state == State.CLOSED) {
+                    consecutiveFailures = 0;
+                }
+                // else: a call that began while CLOSED, finishing after the breaker opened — not evidence of recovery.
             }
         }
 
-        private void onFailure() {
-            int failures = consecutiveFailures.incrementAndGet();
-            cbLogger.warn("CircuitBreaker [" + name + "] failure " + failures + "/" + failureThreshold);
-            if (failures >= failureThreshold && state != State.OPEN) {
-                state = State.OPEN;
-                openedAt = System.currentTimeMillis();
-                cbLogger.error("CircuitBreaker [" + name + "] → OPEN after " + failures + " consecutive failures");
+        private void onFailure(boolean trial) {
+            synchronized (lock) {
+                if (trial) {
+                    trialInFlight = false;
+                    consecutiveFailures++;
+                    open("the trial call failed");
+                } else if (state == State.CLOSED) {
+                    consecutiveFailures++;
+                    cbLogger.warn("CircuitBreaker [" + name + "] failure " + consecutiveFailures + "/" + failureThreshold);
+                    if (consecutiveFailures >= failureThreshold) {
+                        open(consecutiveFailures + " consecutive failures");
+                    }
+                }
+                // else: a call that began while CLOSED, failing after the breaker opened — already open.
             }
+        }
+
+        private void open(String reason) {
+            state = State.OPEN;
+            openedAtNanos = nanoClock.getAsLong();
+            cbLogger.error("CircuitBreaker [" + name + "] → OPEN: " + reason);
         }
     }
 

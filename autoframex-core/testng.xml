@@ -28,6 +28,7 @@
             <class name="com.framework.utils.DataLibraryCsvQuotingTest"/>
             <class name="com.framework.observability.FailureCategorizerTest"/>
             <class name="com.framework.utils.CorrelationEnvironmentTest"/>
+            <class name="com.framework.utils.CircuitBreakerTest"/>
             <class name="com.framework.utils.DataLibraryFailureTest"/>
             <class name="com.framework.utils.ReporterClassNodeTest"/>
             <class name="com.framework.utils.ReporterDefaultMetadataTest"/>

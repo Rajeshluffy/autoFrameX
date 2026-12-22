@@ -41,6 +41,14 @@ against this version but were not run, because they need their own applications 
   variable, `-D`, default). Booleans are strict: `true` or `false` (any case) only; anything else throws instead
   of silently meaning `false`. An unknown environment, an empty production URL, and a missing or empty data file
   (`DataLibrary`, the account file) throw with a message naming the key or file.
+- **`RetryUtils.CircuitBreaker` lets exactly one trial call through when half open.** It documented "one trial call" but let every
+  caller through once the timeout had passed, so a service that was still down took the whole burst; the OPEN to HALF_OPEN step
+  was not atomic; a success of a call that began before the breaker opened closed it again; and a trial that ended in an `Error`
+  (a failed assertion) was never counted, leaving the breaker half open for good. It is now a locked state machine: one trial
+  call, every other call rejected with `CircuitOpenException` while it runs, a failed trial (an `Error` too) re-opens it for a
+  full timeout, and the outcome of a call that began before the breaker opened is ignored once it has. **Behaviour change:** a
+  threshold below 1 or a negative timeout now throws `IllegalArgumentException` (a threshold of 0 opened on the first failure
+  by accident); the timeout is measured on the monotonic clock. Nothing in the framework itself uses the breaker.
 - **Each browser downloads into its own folder.** The folder was `downloads/<id of the thread that built the options>`. The
   pool builds all its pre-warmed drivers on its own start-up thread, so they shared one folder and collided on equal file names
   (what the thread id was meant to prevent); a driver is used by whichever thread borrows it, so the id said nothing about who
