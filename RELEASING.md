@@ -16,6 +16,9 @@ pass fail (a stricter check, a changed default) is at least a **minor** version,
   empty *Unreleased* above it.
 - `mvn -B clean install` passes on a machine with JDK 17 or newer and Maven 3.8.8 or newer. The build
   enforces both, and fails if any plugin version is unpinned.
+- `.\devops\check-consumers.ps1` passes, or you know why each failing consumer fails. It installs the framework
+  and compiles a copy of every project next to this repository that depends on it, without changing them. It
+  only compiles: it does not run their tests.
 - Security: `mvn dependency-check:check` has no finding at CVSS 7 or above that you have not decided to
   accept (the weekly workflow only fails at 9).
 - Nobody is relying on a credential that is in git history (README, *Secrets*): releasing does not make it

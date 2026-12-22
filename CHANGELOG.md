@@ -6,6 +6,9 @@ differently); read those before you upgrade. See [RELEASING.md](RELEASING.md) fo
 
 ## Unreleased
 
+`devops/check-consumers.ps1` compiles the projects next to this repository that use the framework, against the current
+framework, from temporary copies. A framework change that breaks one now shows up before a release, not in the consumer.
+
 ### Upgrade notes for projects built on autoFrameX
 
 Checked against the projects in this workspace: Leaftaps (smoke suite and edit/delete run green in headless Chrome against the
