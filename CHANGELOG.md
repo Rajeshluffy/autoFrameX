@@ -1,10 +1,11 @@
 # Changelog
 
-All notable changes to autoFrameX. The project has not cut a numbered release yet: everything below is in
-`0.0.1-SNAPSHOT`. Entries marked **behaviour change** can make a suite that used to pass fail (or behave
+All notable changes to autoFrameX. `0.1.0` is the first numbered release. Entries marked **behaviour change** can make a suite that used to pass fail (or behave
 differently); read those before you upgrade. See [RELEASING.md](RELEASING.md) for how a release is cut.
 
 ## Unreleased
+
+## 0.1.0 - 2026-12-27
 
 `devops/check-consumers.ps1` compiles the projects next to this repository that use the framework, against the current
 framework, from temporary copies. A framework change that breaks one now shows up before a release, not in the consumer.

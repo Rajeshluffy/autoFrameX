@@ -67,7 +67,7 @@ A consuming project pins the released version in its own pom, for every autoFram
 </dependency>
 ```
 
-Until the first numbered release, consumers depend on `0.0.1-SNAPSHOT` from their local `~/.m2`, and have to
+A project still on a `SNAPSHOT` version depends on whatever is in its local `~/.m2`, and has to
 re-run `mvn clean install` in this repository after every pull or the module they use is stale.
 After a release, read the *behaviour change* entries in the changelog for every version between the one a
 project used and the one it moves to, then run the project's own suite.
