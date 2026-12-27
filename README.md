@@ -1,6 +1,6 @@
 # autoFrameX
 
-A shared, enterprise-grade test automation framework built on Selenium 4, TestNG, and REST Assured. Designed to be consumed as a base layer by multiple project teams — each project plugs in its own configuration class and extends the provided base classes without touching framework internals.
+A shared, enterprise-grade test automation framework built on Selenium 4, TestNG, Maven and REST Assured. Designed to be consumed as a base layer by multiple project teams — each project plugs in its own configuration class and extends the provided base classes without touching framework internals.
 
 ---
 
