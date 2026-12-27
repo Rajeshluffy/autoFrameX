@@ -6,7 +6,7 @@
 	<parent>
 		<groupId>autoFrameX</groupId>
 		<artifactId>autoframex-parent</artifactId>
-		<version>0.1.0</version>
+		<version>0.1.1-SNAPSHOT</version>
 	</parent>
 
 	<artifactId>autoframex-security</artifactId>
