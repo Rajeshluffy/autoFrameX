@@ -37,6 +37,12 @@
 			<artifactId>json-schema-validator</artifactId>
 		</dependency>
 		<dependency>
+			<!-- The schema validator checks "pattern" with it. Declared here to raise the version it asks for (root pom). -->
+			<groupId>org.mozilla</groupId>
+			<artifactId>rhino</artifactId>
+			<scope>runtime</scope>
+		</dependency>
+		<dependency>
 			<groupId>org.testng</groupId>
 			<artifactId>testng</artifactId>
 		</dependency>

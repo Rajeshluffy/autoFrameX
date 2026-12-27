@@ -82,6 +82,10 @@
 		<h2.version>2.3.232</h2.version>
 		<!-- Cucumber 8 writes its JSON and HTML reports with Jackson 3 (tools.jackson) and does not bring it: pinned to the version it is built against. -->
 		<jackson3.version>3.2.3</jackson3.version>
+		<!-- Newer than what ExtentReports and the JSON schema validator ask for, for security fixes (CVE-2026-84939,
+		     CVE-2025-66453). Core and api declare them directly, so that consuming projects get these versions too. -->
+		<freemarker.version>2.3.35</freemarker.version>
+		<rhino.version>1.7.15.1</rhino.version>
 		<sonar.projectKey>autoFrameX</sonar.projectKey>
 		<sonar.projectName>autoFrameX</sonar.projectName>
 		<sonar.java.source>17</sonar.java.source>
@@ -90,6 +94,16 @@
 	
 	<dependencyManagement>
 		<dependencies>
+			<dependency>
+				<groupId>org.freemarker</groupId>
+				<artifactId>freemarker</artifactId>
+				<version>${freemarker.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>org.mozilla</groupId>
+				<artifactId>rhino</artifactId>
+				<version>${rhino.version}</version>
+			</dependency>
 			<dependency>
 				<groupId>org.seleniumhq.selenium</groupId>
 				<artifactId>selenium-java</artifactId>
@@ -509,6 +523,9 @@
 				<version>13.0.0</version>
 				<configuration>
 					<failBuildOnCVSS>9</failBuildOnCVSS>
+					<suppressionFiles>
+						<suppressionFile>${maven.multiModuleProjectDirectory}/dependency-check-suppressions.xml</suppressionFile>
+					</suppressionFiles>
 					<formats>
 						<format>HTML</format>
 						<format>JSON</format>

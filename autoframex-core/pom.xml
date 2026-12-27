@@ -57,6 +57,11 @@
 			<artifactId>extentreports</artifactId>
 		</dependency>
 		<dependency>
+			<!-- ExtentReports renders its report with it. Declared here to raise the version it asks for (root pom). -->
+			<groupId>org.freemarker</groupId>
+			<artifactId>freemarker</artifactId>
+		</dependency>
+		<dependency>
 			<groupId>com.fasterxml.jackson.core</groupId>
 			<artifactId>jackson-databind</artifactId>
 		</dependency>

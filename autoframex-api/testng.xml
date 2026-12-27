@@ -21,6 +21,7 @@
             <class name="com.api.rest.assured.base.ApiConfigTest"/>
             <class name="com.api.testdata.TestDataHelpersTest"/>
             <class name="com.api.rest.assured.base.ApiTestBaseLifecycleTest"/>
+            <class name="com.api.rest.assured.base.JsonSchemaPatternTest"/>
         </classes>
     </test>
 </suite>

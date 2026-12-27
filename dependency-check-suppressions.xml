@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Findings of the dependency scan that have been looked at and accepted. A finding belongs here only when there is
+    nothing to upgrade to or it is not about the library it names; anything with a fixed version gets upgraded instead.
+    Each entry is as narrow as it can be, so that a new version or a new finding is reported again.
+-->
+<suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.3.xsd">
+
+    <suppress>
+        <notes><![CDATA[
+            Accepted 2026-12-27. ExtentReports 5.1.2, the newest release found, ships chart.js 2.7.2 inside its report
+            script. The flaw needs attacker-controlled chart options; the chart is drawn in the HTML report from the
+            results of the suite that was just run. Look again when a newer ExtentReports exists.
+        ]]></notes>
+        <filePath regex="true">.*extentreports-5\.1\.2\.jar.*spark-script\.js</filePath>
+        <cve>CVE-2020-7746</cve>
+    </suppress>
+
+    <suppress>
+        <notes><![CDATA[
+            False match. CVE-2023-5590 is about SeleniumHQ Selenium before 4.14.0; the scanner took this framework's own
+            autoframex-selenium module, with its own version number, for it. The Selenium actually used is checked
+            separately.
+        ]]></notes>
+        <packageUrl regex="true">^pkg:maven/autoFrameX/autoframex\-selenium@.*$</packageUrl>
+        <cve>CVE-2023-5590</cve>
+    </suppress>
+</suppressions>

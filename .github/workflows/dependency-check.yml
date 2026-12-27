@@ -22,21 +22,18 @@ jobs:
           cache: maven
 
       - name: Run OWASP Dependency-Check
-        # NVD_API_KEY (optional, repo secret) drastically speeds up the CVE
-        # feed update and avoids rate-limiting; the scan still runs without
-        # one, just slower. failBuildOnCVSS is set in pom.xml.
-        # No -pl here: invoked at the reactor root with no module scoping, so
-        # (unlike ci.yml/performance.yml/security.yml) this genuinely scans
-        # every module's dependencies, not just autoframex-selenium's — each
-        # module gets its own report under its own target/ (TD-20).
+        # NVD_API_KEY (repo secret) is required: without a key the CVE feed update
+        # fails ("Invalid API Key, length of 0") and nothing is scanned. The plugin
+        # reads it from the environment, so it never appears on a command line.
+        # "aggregate" scans every module into one report; "check" stopped at the
+        # first module with a finding, hiding the others. failBuildOnCVSS and the
+        # accepted findings (dependency-check-suppressions.xml) are set in pom.xml.
+        # The modules are installed first so that aggregate can resolve them.
         env:
           NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
         run: |
-          if [ -n "$NVD_API_KEY" ]; then
-            mvn dependency-check:check -Dnvd.api.key="$NVD_API_KEY"
-          else
-            mvn dependency-check:check
-          fi
+          mvn -B install -DskipTests
+          mvn -B dependency-check:aggregate -DnvdApiKeyEnvironmentVariable=NVD_API_KEY
 
       - name: Upload Dependency-Check report
         if: always()

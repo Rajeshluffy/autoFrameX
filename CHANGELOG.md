@@ -9,6 +9,12 @@ differently); read those before you upgrade. See [RELEASING.md](RELEASING.md) fo
 `devops/check-consumers.ps1` compiles the projects next to this repository that use the framework, against the current
 framework, from temporary copies. A framework change that breaks one now shows up before a release, not in the consumer.
 
+**Dependency security.** FreeMarker moves to 2.3.35 (CVE-2026-84939, used by ExtentReports) and Rhino to 1.7.15.1
+(CVE-2025-66453, used by the JSON schema validator's `pattern`); core and api declare them directly, so consuming projects get
+them too. Two findings are accepted, with reasons, in `dependency-check-suppressions.xml`: an old chart library inside the
+ExtentReports report script, and a false match on this framework's own `autoframex-selenium`. The weekly scan had not been
+scanning anything: it needs the `NVD_API_KEY` secret, and it now scans all modules into one report.
+
 ### Upgrade notes for projects built on autoFrameX
 
 Checked against the projects in this workspace: Leaftaps (smoke suite and edit/delete run green in headless Chrome against the
