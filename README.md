@@ -515,8 +515,8 @@ What guards this now:
 
 **What is already in git history.** Deleting a file from the latest commit does not remove it from history.
 Credentials for AlfaDOCK, Leaftaps and the Leaftaps database were committed in `alfaDOCKConfig.properties` and
-`leafTapConfig.properties` (added in `46f55e5`, removed in `5caa185`) and are still reachable from remote
-branches such as `stableversion0.1` and `frameWork`. The JMeter result files, which record an ERP key in
+`leafTapConfig.properties` (added in `46f55e5`, removed in `5caa185`) and are still reachable in the history of
+`main`; deleting a branch does not remove them. The JMeter result files, which record an ERP key in
 their request URLs, were tracked until they were untracked and ignored. To close this:
 
 1. **Rotate** those credentials and the ERP key. This is the step that makes them safe; anything else only
